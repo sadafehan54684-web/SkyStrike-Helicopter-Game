@@ -194,12 +194,15 @@
       <h2 id="pauseTitle">MISSION PAUSED</h2>
 
       <div class="pauseSection">
-        <div class="pauseSecLabel">GYROSCOPE AIMING</div>
-        <div id="pauseGyroStatus" class="pauseGyroStatus">CHECKING GYRO SENSOR...</div>
-        <div class="pauseRow">
-          <button type="button" id="pauseGyroToggleBtn" class="pauseMiniBtn">GYRO: ON</button>
-          <button type="button" id="pauseCalibrateBtn" class="pauseMiniBtn">CALIBRATE</button>
-          <button type="button" id="pauseRecenterBtn" class="pauseMiniBtn">RECENTER</button>
+        <div class="pauseSecLabel">AIMING CONTROLS</div>
+        <div class="pauseAudioRow">
+          <span class="pauseSubLabel">AIM SENS</span>
+          <input id="pauseAimSensSlider" type="range" min="0.4" max="2.2" step="0.05" value="1" aria-label="Aim sensitivity">
+          <b id="pauseAimSensVal" class="pauseValReadout">1.00x</b>
+        </div>
+        <div class="pauseRow" style="margin-top:6px">
+          <button type="button" id="pauseResetAimSensBtn" class="pauseMiniBtn">RESET SENS</button>
+          <button type="button" id="pauseRecenterBtn" class="pauseMiniBtn">RECENTER AIM</button>
         </div>
       </div>
 

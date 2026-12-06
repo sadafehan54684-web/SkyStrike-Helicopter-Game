@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-// Touch (virtual stick + buttons + canvas touch-aim fallback) and keyboard.
+// Multitouch virtual stick, action buttons, and open-canvas finger-drag aiming + keyboard fallback.
 export class Input {
   constructor() {
     this.throttle = 0;
@@ -19,7 +19,8 @@ export class Input {
     this.altUp = false;
     this.altDown = false;
     this.fireBtn = false;
-    this.touchAimEnabled = true;
+    this.touchAimEnabled = false;
+    this.controlPointerIds = new Set();
     this.holdTrackers = [];
     this.bind();
   }
@@ -43,6 +44,7 @@ export class Input {
     this.aimPointerId = null;
     this.aimDx = 0;
     this.aimDy = 0;
+    this.controlPointerIds.clear();
     this.altUp = false;
     this.altDown = false;
     this.fireBtn = false;
@@ -56,47 +58,93 @@ export class Input {
   bind() {
     document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // Virtual flight stick (left thumb, independent from aiming)
+    const preventTouchScroll = (el, always = false) => {
+      if (!el) return;
+      el.addEventListener('touchstart', (e) => { if (always || this.touchAimEnabled) e.preventDefault(); }, { passive: false });
+      el.addEventListener('touchmove', (e) => { if (always || this.touchAimEnabled) e.preventDefault(); }, { passive: false });
+    };
+
+    // Virtual flight stick (left thumb, isolated from finger-drag aiming)
     const zone = $('stickZone'), knob = $('stickKnob');
     if (zone && knob) {
-      const setStick = (e) => {
+      preventTouchScroll(zone, true);
+      const setStickCoords = (clientX, clientY) => {
+        if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return;
         const r = zone.getBoundingClientRect();
         const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
         const max = Math.max(12, r.width * 0.34);
-        let dx = e.clientX - cx, dy = e.clientY - cy;
+        let dx = clientX - cx, dy = clientY - cy;
         const m = Math.hypot(dx, dy);
         if (m > max) { dx = (dx / m) * max; dy = (dy / m) * max; }
         knob.style.transform = `translate(${dx}px, ${dy}px)`;
-        const dz = 0.1;
+        const dz = 0.06;
         const ax = dx / max, ay = -dy / max; // up = forward
-        const f = (v) => (Math.abs(v) < dz ? 0 : Math.sign(v) * (Math.abs(v) - dz) / (1 - dz));
-        this.stick.x = f(ax);
-        this.stick.y = f(ay);
+        const shape = (v) => {
+          const av = Math.abs(v);
+          if (av <= dz) return 0;
+          const n = (av - dz) / (1 - dz);
+          // Progressive precision curve: fine control for small movements, 1.0 at full deflection
+          return Math.sign(v) * (0.45 * n + 0.55 * n * n);
+        };
+        this.stick.x = shape(ax);
+        this.stick.y = shape(ay);
       };
-      const endStick = () => {
+      const endStick = (pointerId) => {
+        this.controlPointerIds.delete(pointerId);
+        if (pointerId !== this.stickId) return;
         this.stickId = null;
         this.stick.x = 0;
         this.stick.y = 0;
         knob.style.transform = 'translate(0px, 0px)';
       };
-      zone.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.stickId = e.pointerId;
-        setStick(e);
-        try { zone.setPointerCapture(e.pointerId); } catch {}
-      });
-      zone.addEventListener('pointermove', (e) => { if (e.pointerId === this.stickId) setStick(e); });
-      window.addEventListener('pointerup', (e) => { if (e.pointerId === this.stickId) endStick(); });
-      window.addEventListener('pointercancel', (e) => { if (e.pointerId === this.stickId) endStick(); });
+      if (typeof window !== 'undefined' && 'PointerEvent' in window) {
+        zone.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.controlPointerIds.add(e.pointerId);
+          this.stickId = e.pointerId;
+          setStickCoords(e.clientX, e.clientY);
+          try { zone.setPointerCapture(e.pointerId); } catch {}
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (e.pointerId === this.stickId) setStickCoords(e.clientX, e.clientY);
+        });
+        zone.addEventListener('pointerup', (e) => endStick(e.pointerId));
+        zone.addEventListener('pointercancel', (e) => endStick(e.pointerId));
+        zone.addEventListener('lostpointercapture', (e) => endStick(e.pointerId));
+        window.addEventListener('pointerup', (e) => endStick(e.pointerId));
+        window.addEventListener('pointercancel', (e) => endStick(e.pointerId));
+      } else {
+        zone.addEventListener('touchstart', (e) => {
+          const t = e.changedTouches?.[0];
+          if (!t) return;
+          e.preventDefault();
+          e.stopPropagation();
+          this.controlPointerIds.add(t.identifier);
+          this.stickId = t.identifier;
+          setStickCoords(t.clientX, t.clientY);
+        }, { passive: false });
+        window.addEventListener('touchmove', (e) => {
+          if (this.stickId === null) return;
+          const t = Array.from(e.changedTouches || []).find((x) => x.identifier === this.stickId);
+          if (t) setStickCoords(t.clientX, t.clientY);
+        }, { passive: false });
+        const onTouchEnd = (e) => {
+          for (const t of Array.from(e.changedTouches || [])) endStick(t.identifier);
+        };
+        window.addEventListener('touchend', onTouchEnd);
+        window.addEventListener('touchcancel', onTouchEnd);
+      }
     }
 
-    // Reliable multi-touch hold buttons (never fail if setPointerCapture is unsupported)
+    // Multitouch hold buttons (altitude & fire — isolated from finger-drag aiming)
     const hold = (id, onDown, onUp) => {
       const el = $(id);
       if (!el) return;
+      preventTouchScroll(el);
       const activeIds = new Set();
       const clear = () => {
+        for (const pid of activeIds) this.controlPointerIds.delete(pid);
         activeIds.clear();
         el.classList.remove('down');
         onUp();
@@ -106,6 +154,7 @@ export class Input {
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         e.stopPropagation();
+        this.controlPointerIds.add(e.pointerId);
         activeIds.add(e.pointerId);
         el.classList.add('down');
         onDown();
@@ -113,6 +162,7 @@ export class Input {
       });
 
       const release = (e) => {
+        this.controlPointerIds.delete(e.pointerId);
         if (!activeIds.has(e.pointerId)) return;
         activeIds.delete(e.pointerId);
         if (activeIds.size === 0) {
@@ -130,27 +180,73 @@ export class Input {
     hold('altDown', () => (this.altDown = true), () => (this.altDown = false));
     hold('fireBtn', () => (this.fireBtn = true), () => (this.fireBtn = false));
 
-    // Touch-drag aiming on the open game canvas (never interferes with flight stick or HUD buttons)
+    // Finger-drag aiming exclusively on the open gameplay canvas
     const canvas = $('game');
     if (canvas) {
-      canvas.addEventListener('pointerdown', (e) => {
-        if (!this.touchAimEnabled || e.target !== canvas || e.pointerId === this.stickId) return;
-        this.aimPointerId = e.pointerId;
-        this.aimLastX = e.clientX;
-        this.aimLastY = e.clientY;
-      });
-      window.addEventListener('pointermove', (e) => {
-        if (!this.touchAimEnabled || e.pointerId !== this.aimPointerId) return;
-        this.aimDx += e.clientX - this.aimLastX;
-        this.aimDy += e.clientY - this.aimLastY;
-        this.aimLastX = e.clientX;
-        this.aimLastY = e.clientY;
-      });
-      const endAim = (e) => {
-        if (e.pointerId === this.aimPointerId) this.aimPointerId = null;
-      };
-      window.addEventListener('pointerup', endAim);
-      window.addEventListener('pointercancel', endAim);
+      if (typeof window !== 'undefined' && 'PointerEvent' in window) {
+        preventTouchScroll(canvas);
+
+        canvas.addEventListener('pointerdown', (e) => {
+          if (!this.touchAimEnabled || e.target !== canvas) return;
+          if (e.pointerId === this.stickId || this.controlPointerIds.has(e.pointerId)) return;
+          if (this.aimPointerId !== null) return;
+          e.preventDefault();
+          this.aimPointerId = e.pointerId;
+          this.aimLastX = e.clientX;
+          this.aimLastY = e.clientY;
+          try { canvas.setPointerCapture(e.pointerId); } catch {}
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (!this.touchAimEnabled || e.pointerId !== this.aimPointerId) return;
+          if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
+          const dx = clamp(e.clientX - this.aimLastX, -220, 220);
+          const dy = clamp(e.clientY - this.aimLastY, -220, 220);
+          this.aimLastX = e.clientX;
+          this.aimLastY = e.clientY;
+          this.aimDx += dx;
+          this.aimDy += dy;
+        });
+
+        const endAim = (e) => {
+          if (e.pointerId === this.aimPointerId) this.aimPointerId = null;
+        };
+        canvas.addEventListener('lostpointercapture', endAim);
+        window.addEventListener('pointerup', endAim);
+        window.addEventListener('pointercancel', endAim);
+      } else {
+        // Touch-event fallback for environments without PointerEvent
+        canvas.addEventListener('touchstart', (e) => {
+          if (!this.touchAimEnabled || e.target !== canvas || this.aimPointerId !== null) return;
+          const touch = e.changedTouches?.[0];
+          if (!touch) return;
+          e.preventDefault();
+          this.aimPointerId = touch.identifier;
+          this.aimLastX = touch.clientX;
+          this.aimLastY = touch.clientY;
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+          if (!this.touchAimEnabled || this.aimPointerId === null) return;
+          const touch = Array.from(e.changedTouches || []).find((t) => t.identifier === this.aimPointerId);
+          if (!touch) return;
+          e.preventDefault();
+          const dx = clamp(touch.clientX - this.aimLastX, -220, 220);
+          const dy = clamp(touch.clientY - this.aimLastY, -220, 220);
+          this.aimLastX = touch.clientX;
+          this.aimLastY = touch.clientY;
+          this.aimDx += dx;
+          this.aimDy += dy;
+        }, { passive: false });
+
+        const endTouchAim = (e) => {
+          if (this.aimPointerId === null) return;
+          const ended = Array.from(e.changedTouches || []).some((t) => t.identifier === this.aimPointerId);
+          if (ended) this.aimPointerId = null;
+        };
+        window.addEventListener('touchend', endTouchAim);
+        window.addEventListener('touchcancel', endTouchAim);
+      }
     }
 
     // Keyboard (desktop testing)

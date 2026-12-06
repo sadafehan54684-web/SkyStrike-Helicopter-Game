@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const angleDelta = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const smooth = (current, target, rate, dt) => current + (target - current) * (1 - Math.exp(-rate * dt));
 
-// Phase 22: Spring-damped chase camera synchronized with Gyroscope/Touch aiming.
+// Finger-drag aiming chase camera: orbits smoothly around the helicopter without disturbing flight physics.
 // Zero per-frame allocations in update().
 export class ChaseCamera {
   constructor(camera, cfg) {
@@ -14,12 +15,11 @@ export class ChaseCamera {
     this.shakeAmt = 0;
     this.mode = 'CHASE';
     this.positionVelocity = new THREE.Vector3();
-    this.targetPosition = new THREE.Vector3();
     this.look = new THREE.Vector3();
     this.desiredLook = new THREE.Vector3();
     this.desiredPosition = new THREE.Vector3();
-    this.offset = new THREE.Vector3();
-    this.forward = new THREE.Vector3();
+    this.aimOrigin = new THREE.Vector3();
+    this.aimForward = new THREE.Vector3(0, 0, 1);
     this.lastYaw = 0;
     this.turnAmount = 0;
     this.shakeOffset = new THREE.Vector3();
@@ -32,25 +32,31 @@ export class ChaseCamera {
   shake(amount) { this.shakeAmt = Math.max(this.shakeAmt, Math.max(0, amount)); }
 
   buildDesired(pos, yaw, speedN, pitch = 0, aimYaw = 0, aimPitch = 0) {
-    const c = this.cfg;
     const close = this.mode === 'CLOSE';
-    const back = (close ? c.closeBack ?? 15 : c.back) + speedN * (close ? 2 : c.speedPull);
-    const height = (close ? c.closeHeight ?? 22 : c.height) + speedN * (close ? 1 : 2.5);
-    const lookAhead = (close ? c.closeLookAhead ?? 10 : c.lookAhead) + speedN * 5;
+    const dist = (close ? 20 : 28) + speedN * (close ? 2.5 : 6.0);
+    const pivotY = pos.y + (close ? 5.0 : 7.0);
+    const basePitch = close ? -0.18 : -0.22;
+    const totalPitch = clamp(basePitch + aimPitch, -0.78, 0.28);
+    const viewYaw = yaw + aimYaw;
 
-    const viewYaw = yaw + aimYaw * 0.88;
-    const sx = Math.sin(viewYaw), cz = Math.cos(viewYaw);
-    const aimLift = Math.sin(aimPitch);
+    const cosP = Math.cos(totalPitch);
+    const sinP = Math.sin(totalPitch);
+    const sinY = Math.sin(viewYaw);
+    const cosY = Math.cos(viewYaw);
+
+    const fx = sinY * cosP;
+    const fy = sinP;
+    const fz = cosY * cosP;
 
     this.desiredPosition.set(
-      pos.x - sx * back,
-      pos.y + height + Math.sin(pitch) * 2 - aimLift * (close ? 4.2 : 6.0),
-      pos.z - cz * back,
+      pos.x - fx * dist,
+      pivotY - fy * dist + Math.sin(pitch) * 1.4,
+      pos.z - fz * dist,
     );
     this.desiredLook.set(
-      pos.x + sx * lookAhead,
-      pos.y - (close ? 1.5 : 3.5) + aimLift * lookAhead * 1.25,
-      pos.z + cz * lookAhead,
+      pos.x + fx * 120,
+      pivotY + fy * 120,
+      pos.z + fz * 120,
     );
   }
 
@@ -61,6 +67,9 @@ export class ChaseCamera {
     this.buildDesired(pos, yaw, 0, 0, 0, 0);
     this.camera.position.copy(this.desiredPosition);
     this.look.copy(this.desiredLook);
+    this.aimOrigin.copy(this.camera.position);
+    this.aimForward.copy(this.look).sub(this.aimOrigin).normalize();
+    this.camera.up.set(0, 1, 0);
     this.camera.lookAt(this.look);
   }
 
@@ -72,9 +81,9 @@ export class ChaseCamera {
     this.yaw += angleDelta(yaw, this.yaw) * (1 - Math.exp(-(c.yawLerp ?? 2.4) * dt));
     this.buildDesired(pos, this.yaw, speedN, flight?.pitch ?? 0, aimYaw, aimPitch);
 
-    // Damped spring gives the camera weight without fighting gyro aiming input.
-    const stiffness = this.mode === 'CLOSE' ? 8.2 : 6.0;
-    const damping = 2 * Math.sqrt(stiffness) * 1.04;
+    const close = this.mode === 'CLOSE';
+    const stiffness = close ? 14.0 : 11.0;
+    const damping = 2 * Math.sqrt(stiffness) * 1.02;
     const ax = (this.desiredPosition.x - this.camera.position.x) * stiffness - this.positionVelocity.x * damping;
     const ay = (this.desiredPosition.y - this.camera.position.y) * stiffness - this.positionVelocity.y * damping;
     const az = (this.desiredPosition.z - this.camera.position.z) * stiffness - this.positionVelocity.z * damping;
@@ -85,18 +94,25 @@ export class ChaseCamera {
     this.camera.position.y += this.positionVelocity.y * dt;
     this.camera.position.z += this.positionVelocity.z * dt;
 
-    const lookRate = this.mode === 'CLOSE' ? 11 : 8.5;
+    const lookRate = close ? 22 : 18;
     this.look.lerp(this.desiredLook, 1 - Math.exp(-lookRate * dt));
 
-    // Keep camera above terrain/water and smoothly recover if it gets too low.
-    const floor = (Number(heightAt(this.camera.position.x, this.camera.position.z)) || 0) + 5;
+    const floor = (Number(heightAt(this.camera.position.x, this.camera.position.z)) || 0) + 4.5;
     if (this.camera.position.y < floor) {
       this.camera.position.y = floor;
       this.positionVelocity.y = Math.max(0, this.positionVelocity.y);
     }
 
-    // Small horizon response to hard turns; camera itself remains readable and stable.
-    const roll = (flight?.bank ?? 0) * (this.mode === 'CLOSE' ? 0.12 : 0.07);
+    // Store unshaken camera origin & forward aim ray before applying shake/roll
+    this.aimOrigin.copy(this.camera.position);
+    this.aimForward.copy(this.look).sub(this.aimOrigin);
+    if (this.aimForward.lengthSq() > 1e-6) {
+      this.aimForward.normalize();
+    } else {
+      this.aimForward.set(0, 0, 1);
+    }
+
+    const roll = (flight?.bank ?? 0) * (close ? 0.1 : 0.06);
     this.camera.up.set(Math.sin(roll), Math.cos(roll), 0);
     this.camera.lookAt(this.look);
 

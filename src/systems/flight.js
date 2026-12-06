@@ -47,12 +47,22 @@ export class FlightModel {
     const turn = clamp(Number(input.turn) || 0, -1, 1);
     const climb = clamp(Number(input.climb) || 0, -1, 1);
 
-    // 1) Throttle and forward/reverse acceleration with a small reverse-speed limit.
+    // 1) Throttle, smooth forward/reverse acceleration, and responsive directional braking.
     const maxForward = c.maxSpeed;
-    const maxReverse = c.maxSpeed * (c.reverseRatio ?? 0.28);
+    const maxReverse = c.maxSpeed * (c.reverseRatio ?? 0.45);
     const targetSpeed = throttle >= 0 ? throttle * maxForward : throttle * maxReverse;
-    const accel = targetSpeed >= this.fwdSpeed ? (c.accel ?? 1.5) : (c.decel ?? 2.2);
-    this.fwdSpeed += clamp(targetSpeed - this.fwdSpeed, -accel * dt, accel * dt);
+    const isBraking = (targetSpeed < 0 && this.fwdSpeed > 0.5) || (targetSpeed > 0 && this.fwdSpeed < -0.5);
+    let rate;
+    if (isBraking) {
+      rate = c.brakeDecel ?? 34;
+    } else if (targetSpeed > this.fwdSpeed && targetSpeed > 0) {
+      rate = c.accel ?? 22;
+    } else if (targetSpeed < this.fwdSpeed && targetSpeed < 0) {
+      rate = c.reverseAccel ?? 19;
+    } else {
+      rate = c.decel ?? 14;
+    }
+    this.fwdSpeed += clamp(targetSpeed - this.fwdSpeed, -rate * dt, rate * dt);
 
     // 2) Heading response: turn authority increases with airspeed, while hover-turn remains possible.
     const speedN = clamp(Math.abs(this.fwdSpeed) / maxForward, 0, 1);
@@ -105,11 +115,12 @@ export class FlightModel {
       if (this.vy > 0) this.vy = 0;
     }
 
-    // 7) Visual attitude: bank follows turn input and pitch follows forward/reverse speed.
+    // 7) Visual attitude: bank follows turn input and pitch tilts naturally with throttle + airspeed.
     // Banking is clamped and smoothed to avoid abrupt model rotation on touch controls.
     const bankTarget = clamp(-turn * turnAuthority * c.bankMax, -c.bankMax, c.bankMax);
-    const pitchTarget = clamp((this.fwdSpeed / maxForward) * c.pitchMax, -c.pitchMax, c.pitchMax);
-    this.bank = expStep(this.bank, bankTarget, c.bankResponse ?? 3.8, dt);
-    this.pitch = expStep(this.pitch, pitchTarget, c.pitchResponse ?? 2.6, dt);
+    const pitchBlend = clamp(throttle * 0.65 + (this.fwdSpeed / maxForward) * 0.45, -1, 1);
+    const pitchTarget = clamp(pitchBlend * c.pitchMax, -c.pitchMax, c.pitchMax);
+    this.bank = expStep(this.bank, bankTarget, c.bankResponse ?? 4.2, dt);
+    this.pitch = expStep(this.pitch, pitchTarget, c.pitchResponse ?? 5.2, dt);
   }
 }

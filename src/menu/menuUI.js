@@ -153,7 +153,6 @@ export class MenuUI {
       this.handlers.onSelectCameraPreset?.('hangar');
       this.syncCameraPresetButtons('hangar');
     } else {
-      if (section === 'settings') this.handlers.onOpenSettings?.();
       this.renderDrawer(section);
       $('menuDrawer')?.classList.remove('hidden');
     }
@@ -355,132 +354,57 @@ export class MenuUI {
         sfxEnabled: true,
         volume: 0.42,
         cameraMode: 'CHASE',
-      };
-
-      const gyroState = this.handlers.getGyroState?.() || {
-        enabled: true,
-        controlMode: 'gyro',
-        sensitivity: 1.0,
-        sensX: 1.0,
-        sensY: 1.0,
-        invertY: false,
-        status: { code: 'waiting', text: 'GYROSCOPE READY' },
+        aimSensitivity: 1.0,
       };
 
       const wrap = document.createElement('div');
       wrap.className = 'menuSettingsWrap';
 
-      // Gyroscope Aiming Configuration
-      const gRow = document.createElement('div');
-      gRow.className = 'menuSettingGroup';
-      gRow.innerHTML = '<div class="menuSettingLabel">GYROSCOPE & WEAPON AIMING</div>';
+      // Finger-Drag Aiming Configuration
+      const aimGroup = document.createElement('div');
+      aimGroup.className = 'menuSettingGroup';
+      aimGroup.innerHTML = '<div class="menuSettingLabel">FINGER-DRAG AIMING</div>';
 
-      const statusBox = document.createElement('div');
-      statusBox.id = 'menuGyroStatusBox';
-      const statusCode = gyroState.status?.code || 'connecting';
-      const statusCls = statusCode === 'connected' ? ' active' : (statusCode === 'touch' ? '' : ' warn');
-      statusBox.className = `menuGyroStatus${statusCls}`;
-      statusBox.textContent = gyroState.status?.text || 'CHECKING GYRO SENSOR...';
-      gRow.appendChild(statusBox);
+      const aimHint = document.createElement('div');
+      aimHint.className = 'menuAimHint';
+      aimHint.textContent = 'Drag open gameplay screen to aim · Left stick flies helicopter';
+      aimGroup.appendChild(aimHint);
 
-      const modeBtns = document.createElement('div');
-      modeBtns.className = 'menuSegRow';
-
-      const gyroToggle = document.createElement('button');
-      gyroToggle.type = 'button';
-      gyroToggle.className = gyroState.enabled ? 'active' : '';
-      gyroToggle.textContent = gyroState.enabled ? 'GYRO: ON' : 'GYRO: OFF';
-      gyroToggle.addEventListener('click', async () => {
-        this.handlers.onUiClick?.();
-        await this.handlers.onGyroToggle?.();
-        this.renderDrawer('settings');
+      const sliderRow = document.createElement('div');
+      sliderRow.className = 'menuSliderRow';
+      const sliderLabel = document.createElement('span');
+      sliderLabel.textContent = 'AIM SENSITIVITY';
+      const sensInput = document.createElement('input');
+      sensInput.type = 'range';
+      sensInput.min = '0.4';
+      sensInput.max = '2.2';
+      sensInput.step = '0.05';
+      sensInput.value = String(state.aimSensitivity ?? 1.0);
+      const sensReadout = document.createElement('b');
+      sensReadout.textContent = `${Number(state.aimSensitivity ?? 1.0).toFixed(2)}x`;
+      sensInput.addEventListener('input', () => {
+        const nextVal = Number(sensInput.value);
+        sensReadout.textContent = `${nextVal.toFixed(2)}x`;
+        this.handlers.onAimSensitivityChange?.(nextVal);
       });
+      sliderRow.append(sliderLabel, sensInput, sensReadout);
+      aimGroup.appendChild(sliderRow);
 
-      const gyroModeBtn = document.createElement('button');
-      gyroModeBtn.type = 'button';
-      gyroModeBtn.className = gyroState.controlMode === 'gyro' ? 'active' : '';
-      gyroModeBtn.textContent = 'MODE: GYROSCOPE';
-      gyroModeBtn.addEventListener('click', async () => {
-        this.handlers.onUiClick?.();
-        await this.handlers.onControlModeChange?.('gyro');
-        this.renderDrawer('settings');
-      });
-
-      const touchModeBtn = document.createElement('button');
-      touchModeBtn.type = 'button';
-      touchModeBtn.className = gyroState.controlMode === 'touch' ? 'active' : '';
-      touchModeBtn.textContent = 'MODE: TOUCH';
-      touchModeBtn.addEventListener('click', async () => {
-        this.handlers.onUiClick?.();
-        await this.handlers.onControlModeChange?.('touch');
-        this.renderDrawer('settings');
-      });
-
-      modeBtns.append(gyroToggle, gyroModeBtn, touchModeBtn);
-      gRow.appendChild(modeBtns);
-
-      const addSlider = (label, key, val) => {
-        const row = document.createElement('div');
-        row.className = 'menuSliderRow';
-        const nameSpan = document.createElement('span');
-        nameSpan.textContent = label;
-        const input = document.createElement('input');
-        input.type = 'range';
-        input.min = '0.35';
-        input.max = '2.5';
-        input.step = '0.05';
-        input.value = String(val);
-        const valReadout = document.createElement('b');
-        valReadout.textContent = `${Number(val).toFixed(2)}x`;
-        input.addEventListener('input', () => {
-          const nextVal = Number(input.value);
-          valReadout.textContent = `${nextVal.toFixed(2)}x`;
-          this.handlers.onGyroSensitivityChange?.(key, nextVal);
-        });
-        row.append(nameSpan, input, valReadout);
-        gRow.appendChild(row);
-      };
-
-      addSlider('OVERALL SENS', 'sensitivity', gyroState.sensitivity);
-      addSlider('HORIZONTAL SENS', 'sensX', gyroState.sensX);
-      addSlider('VERTICAL SENS', 'sensY', gyroState.sensY);
-
-      const gActions = document.createElement('div');
-      gActions.className = 'menuGyroActionRow';
-
-      const invertBtn = document.createElement('button');
-      invertBtn.type = 'button';
-      invertBtn.className = `menuToggleBtn${gyroState.invertY ? ' active' : ''}`;
-      invertBtn.textContent = gyroState.invertY ? 'INVERT Y: ON' : 'INVERT Y: OFF';
-      invertBtn.addEventListener('click', () => {
-        this.handlers.onUiClick?.();
-        this.handlers.onGyroInvertYChange?.(!gyroState.invertY);
-        this.renderDrawer('settings');
-      });
-
-      const calBtn = document.createElement('button');
-      calBtn.type = 'button';
-      calBtn.className = 'menuToggleBtn';
-      calBtn.textContent = 'CALIBRATE';
-      calBtn.addEventListener('click', async () => {
-        this.handlers.onUiClick?.(620);
-        await this.handlers.onGyroCalibrate?.();
-        this.renderDrawer('settings');
-      });
-
-      const recenterBtn = document.createElement('button');
-      recenterBtn.type = 'button';
-      recenterBtn.className = 'menuToggleBtn';
-      recenterBtn.textContent = 'RECENTER';
-      recenterBtn.addEventListener('click', () => {
+      const aimActions = document.createElement('div');
+      aimActions.className = 'menuAimActionRow';
+      const resetSensBtn = document.createElement('button');
+      resetSensBtn.type = 'button';
+      resetSensBtn.className = 'menuToggleBtn';
+      resetSensBtn.textContent = 'RESET SENSITIVITY';
+      resetSensBtn.addEventListener('click', () => {
         this.handlers.onUiClick?.(560);
-        this.handlers.onGyroRecenter?.();
-        this.renderDrawer('settings');
+        const resetVal = this.handlers.onResetAimSensitivity?.() ?? 1.0;
+        sensInput.value = String(resetVal);
+        sensReadout.textContent = `${Number(resetVal).toFixed(2)}x`;
       });
-
-      gActions.append(invertBtn, calBtn, recenterBtn);
-      gRow.appendChild(gActions);
-      wrap.appendChild(gRow);
+      aimActions.appendChild(resetSensBtn);
+      aimGroup.appendChild(aimActions);
+      wrap.appendChild(aimGroup);
 
       // Graphics Quality
       const qRow = document.createElement('div');
@@ -570,16 +494,6 @@ export class MenuUI {
     }
   }
 
-  refreshSettingsIfOpen() {
-    if (!this.visible || this.activeSection !== 'settings') return;
-    const statusBox = $('menuGyroStatusBox');
-    const gyroState = this.handlers.getGyroState?.();
-    if (statusBox && gyroState?.status) {
-      const code = gyroState.status.code;
-      statusBox.className = `menuGyroStatus${code === 'active' ? ' active' : (code === 'touch' ? '' : ' warn')}`;
-      statusBox.textContent = gyroState.status.text;
-    }
-  }
 
   inspectPresetLabel(preset) {
     this.syncCameraPresetButtons(preset);

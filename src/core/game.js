@@ -13,7 +13,7 @@ import { TargetingSystem } from '../systems/targeting.js';
 import { EnemyAISystem } from '../systems/enemyAI.js';
 import { CampaignSystem } from '../systems/campaign.js';
 import { AudioSystem } from '../systems/audio.js';
-import { GyroAimSystem } from '../systems/gyro.js';
+import { AimSettings } from '../systems/aimSettings.js';
 import { isFullscreenActive, onFullscreenChange, toggleFullscreenLandscape } from './fullscreen.js';
 import { createHangarScene } from '../menu/hangarScene.js';
 import { MenuUI } from '../menu/menuUI.js';
@@ -21,6 +21,11 @@ import { MenuUI } from '../menu/menuUI.js';
 const FIXED_DT = 1 / 60;
 const BENCH_SKIP = 5;     // seconds ignored at benchmark start
 const BENCH_TOTAL = 65;   // 5 s skipped + 60 s measured
+const MIN_AIM_PITCH = -0.50;
+const MAX_AIM_PITCH = 0.44;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const angleDelta = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 const $ = (id) => document.getElementById(id);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -72,10 +77,12 @@ export class Game {
     this.hangar = null;
     this.menu = null;
     this.audio = new AudioSystem();
-    this.gyro = new GyroAimSystem();
+    this.aimSettings = new AimSettings();
 
     this.aimYaw = 0;
     this.aimPitch = 0;
+    this.targetAimYaw = 0;
+    this.targetAimPitch = 0;
     this.aimDir = new THREE.Vector3(0, 0, 1);
     this.aimTargetPoint = new THREE.Vector3();
     this.aimProjected = new THREE.Vector3();
@@ -89,11 +96,6 @@ export class Game {
     this.bench = { active: false, t: 0, frames: [] };
     this.running = false;
     this.uiBound = false;
-
-    this.gyro.onSensorChange = () => {
-      this.syncPauseGyroUI();
-      this.menu?.refreshSettingsIfOpen?.();
-    };
 
     window.addEventListener('resize', () => this.resize());
   }
@@ -176,40 +178,16 @@ export class Game {
         sfxEnabled: this.audio.enabled,
         volume: this.audio.volume,
         cameraMode: this.cameraMode,
+        aimSensitivity: this.aimSettings.sensitivity,
       }),
-      getGyroState: () => ({
-        ...this.gyro.settings,
-        status: this.gyro.getStatusInfo(),
-      }),
-      onGyroToggle: async () => {
-        const next = !this.gyro.settings.enabled;
-        this.gyro.setEnabled(next);
-        if (next) {
-          if (this.gyro.requiresPermission && this.gyro.permissionState === 'prompt') {
-            await this.gyro.requestAndStart();
-          } else if (this.gyro.permissionState === 'granted') {
-            this.gyro.startListening();
-            this.gyro.calibrate();
-          }
-        }
+      onAimSensitivityChange: (val) => {
+        this.aimSettings.setSensitivity(val);
+        this.syncPauseAimUI();
       },
-      onControlModeChange: async (mode) => {
-        this.gyro.setControlMode(mode);
-        if (mode === 'gyro' && this.gyro.requiresPermission && this.gyro.permissionState === 'prompt') {
-          await this.gyro.requestAndStart();
-        }
-      },
-      onGyroSensitivityChange: (key, val) => this.gyro.setSensitivity(key, val),
-      onGyroInvertYChange: (val) => this.gyro.setInvertY(val),
-      onGyroCalibrate: async () => {
-        await this.gyro.requestAndStart();
-        this.recenterAim();
-      },
-      onGyroRecenter: () => this.recenterAim(),
-      onOpenSettings: () => {
-        if (this.gyro.settings.enabled && this.gyro.settings.controlMode === 'gyro' && this.gyro.permissionState === 'granted') {
-          this.gyro.startListening(true);
-        }
+      onResetAimSensitivity: () => {
+        const next = this.aimSettings.reset();
+        this.syncPauseAimUI();
+        return next;
       },
     });
 
@@ -220,9 +198,11 @@ export class Game {
     this.running = false;
     this.mode = 'MENU';
     this.audio.setEngineActive(false);
-    this.gyro.stopListening();
     this.aimYaw = 0;
     this.aimPitch = 0;
+    this.targetAimYaw = 0;
+    this.targetAimPitch = 0;
+    this.input?.setTouchAimEnabled(false);
     this.input?.reset();
     this.setGameplayHudVisible(false);
 
@@ -271,15 +251,6 @@ export class Game {
     this.scene = new THREE.Scene();
     if (this.envMap) this.scene.environment = this.envMap;
 
-    // Request sensor permission inside the user-click launch gesture before heavy async work
-    if (this.gyro.settings.enabled && this.gyro.settings.controlMode === 'gyro') {
-      if (this.gyro.requiresPermission && this.gyro.permissionState === 'prompt') {
-        await this.gyro.requestAndStart();
-      } else if (this.gyro.permissionState === 'granted') {
-        this.gyro.startListening(true);
-      }
-    }
-
     this.setLoading('Building world...', 0.3);
     this.mission = (missionId && Data.missions[missionId]) || Object.values(Data.missions)[0];
     const env = Data.environments[this.mission.environment];
@@ -313,21 +284,21 @@ export class Game {
 
     this.aimYaw = 0;
     this.aimPitch = 0;
-    if (this.gyro.settings.enabled && this.gyro.settings.controlMode === 'gyro' && this.gyro.permissionState === 'granted') {
-      this.gyro.calibrate();
-    }
+    this.targetAimYaw = 0;
+    this.targetAimPitch = 0;
 
     this.resetFlight();
     this.applyQuality();
     this.refreshButtons();
     this.syncSoundButton();
     this.syncFullscreenButtons();
-    this.syncPauseGyroUI();
+    this.syncPauseAimUI();
 
     await this.warmup('Compiling shaders...', 0.45);
     this.showLoading(false);
 
     this.mode = 'PLAYING';
+    this.input?.setTouchAimEnabled(!runBenchmark);
     this.setGameplayHudVisible(true);
     this.recenterAim();
     this.audio.setEngineActive(true);
@@ -372,12 +343,14 @@ export class Game {
     if (shouldPause && this.mode === 'PLAYING') {
       this.mode = 'PAUSED';
       this.audio.setEngineActive(false);
+      this.input?.setTouchAimEnabled(false);
       this.input?.reset();
-      this.syncPauseGyroUI();
+      this.syncPauseAimUI();
       $('pauseOverlay')?.classList.remove('hidden');
     } else if (!shouldPause && this.mode === 'PAUSED') {
       $('pauseOverlay')?.classList.add('hidden');
       this.mode = 'PLAYING';
+      this.input?.setTouchAimEnabled(!this.bench.active);
       this.audio.setEngineActive(true);
       this.last = performance.now();
     }
@@ -386,7 +359,12 @@ export class Game {
   recenterAim() {
     this.aimYaw = 0;
     this.aimPitch = 0;
-    this.gyro.recenter();
+    this.targetAimYaw = 0;
+    this.targetAimPitch = 0;
+    if (this.chase && this.flight) {
+      this.chase.snap(this.flight.pos, this.flight.yaw);
+      this.updateAimRay();
+    }
     const reticle = $('aimReticle');
     if (reticle) {
       reticle.style.left = '50%';
@@ -399,8 +377,11 @@ export class Game {
     this.flight.reset(this.mission.start);
     this.aimYaw = 0;
     this.aimPitch = 0;
+    this.targetAimYaw = 0;
+    this.targetAimPitch = 0;
     this.applyHeliTransform();
     this.chase.snap(this.flight.pos, this.flight.yaw);
+    this.updateAimRay();
   }
 
   // Compile shaders and render a few frames before showing the game.
@@ -500,16 +481,11 @@ export class Game {
     }
   }
 
-  syncPauseGyroUI() {
-    const statusEl = $('pauseGyroStatus');
-    const toggleBtn = $('pauseGyroToggleBtn');
-    const info = this.gyro.getStatusInfo();
-    if (statusEl) statusEl.textContent = info.text;
-    if (toggleBtn) {
-      const enabled = this.gyro.settings.enabled && this.gyro.settings.controlMode === 'gyro';
-      toggleBtn.textContent = enabled ? 'GYRO: ON' : 'GYRO: OFF';
-      toggleBtn.classList.toggle('active', enabled);
-    }
+  syncPauseAimUI() {
+    const slider = $('pauseAimSensSlider');
+    const readout = $('pauseAimSensVal');
+    if (slider) slider.value = String(this.aimSettings.sensitivity);
+    if (readout) readout.textContent = `${this.aimSettings.sensitivity.toFixed(2)}x`;
   }
 
   bindUI() {
@@ -583,25 +559,19 @@ export class Game {
       this.enterMenu(false);
     });
 
-    $('pauseGyroToggleBtn')?.addEventListener('click', async () => {
-      this.audio.uiClick();
-      const next = !(this.gyro.settings.enabled && this.gyro.settings.controlMode === 'gyro');
-      this.gyro.setControlMode(next ? 'gyro' : 'touch');
-      if (next && this.gyro.requiresPermission && this.gyro.permissionState === 'prompt') {
-        await this.gyro.requestAndStart();
-      }
-      this.syncPauseGyroUI();
+    const pauseSensSlider = $('pauseAimSensSlider');
+    pauseSensSlider?.addEventListener('input', () => {
+      this.aimSettings.setSensitivity(pauseSensSlider.value);
+      this.syncPauseAimUI();
     });
-    $('pauseCalibrateBtn')?.addEventListener('click', async () => {
-      this.audio.uiClick(620);
-      await this.gyro.requestAndStart();
-      this.recenterAim();
-      this.syncPauseGyroUI();
+    $('pauseResetAimSensBtn')?.addEventListener('click', () => {
+      this.audio.uiClick(560);
+      this.aimSettings.reset();
+      this.syncPauseAimUI();
     });
     $('pauseRecenterBtn')?.addEventListener('click', () => {
       this.audio.uiClick(560);
       this.recenterAim();
-      this.syncPauseGyroUI();
     });
 
     window.addEventListener('keydown', (e) => {
@@ -661,6 +631,70 @@ export class Game {
     g.rotation.z = f.bank;
   }
 
+  // Compute world-space aim ray from unshaken camera origin/direction for reticle, targeting, and weapons.
+  updateAimRay() {
+    if (!this.chase || !this.flight) return;
+    const origin = this.chase.aimOrigin;
+    const dir = this.chase.aimForward;
+    const camToHeli = origin.distanceTo(this.flight.pos);
+    const tMin = camToHeli + 16;
+    const maxDist = camToHeli + 320;
+    let bestT = camToHeli + 240;
+
+    if (this.targeting?.targets) {
+      for (const target of this.targeting.targets) {
+        if (!target.alive) continue;
+        const tp = target.group.position;
+        const vx = tp.x - origin.x;
+        const vy = tp.y - origin.y;
+        const vz = tp.z - origin.z;
+        const proj = vx * dir.x + vy * dir.y + vz * dir.z;
+        if (proj < tMin || proj >= bestT) continue;
+        const lenSq = vx * vx + vy * vy + vz * vz;
+        const perpSq = lenSq - proj * proj;
+        const hitR = target.category === 'ship' ? 14 : target.category === 'structure' ? 7.5 : 6.2;
+        if (perpSq <= hitR * hitR) {
+          bestT = proj;
+        }
+      }
+    }
+
+    if (bestT >= camToHeli + 240 && this.heightAt) {
+      const steps = 12;
+      const stepSize = (maxDist - tMin) / steps;
+      let prevT = tMin;
+      for (let i = 1; i <= steps; i++) {
+        const t = tMin + stepSize * i;
+        const px = origin.x + dir.x * t;
+        const py = origin.y + dir.y * t;
+        const pz = origin.z + dir.z * t;
+        if (py <= (Number(this.heightAt(px, pz)) || 0) + 0.8) {
+          let lo = prevT;
+          let hi = t;
+          for (let b = 0; b < 3; b++) {
+            const mid = (lo + hi) * 0.5;
+            const mx = origin.x + dir.x * mid;
+            const my = origin.y + dir.y * mid;
+            const mz = origin.z + dir.z * mid;
+            if (my <= (Number(this.heightAt(mx, mz)) || 0) + 0.8) hi = mid;
+            else lo = mid;
+          }
+          bestT = hi;
+          break;
+        }
+        prevT = t;
+      }
+    }
+
+    this.aimTargetPoint.copy(origin).addScaledVector(dir, bestT);
+    this.aimDir.copy(this.aimTargetPoint).sub(this.flight.pos);
+    if (this.aimDir.lengthSq() > 1e-6) {
+      this.aimDir.normalize();
+    } else {
+      this.aimDir.copy(dir);
+    }
+  }
+
   step(dt) {
     const input = this.bench.active ? this.autopilot() : this.input.poll();
     this.flight.update(dt, input, this.heightAt);
@@ -668,39 +702,32 @@ export class Game {
     this.heli.update(dt, power);
     this.applyHeliTransform();
 
-    this.gyro.update(dt);
-    const gyroActive = this.gyro.isGyroActive();
-    this.input.setTouchAimEnabled(!gyroActive && !this.bench.active);
+    this.input.setTouchAimEnabled(this.mode === 'PLAYING' && !this.bench.active);
 
     if (this.bench.active) {
+      this.targetAimYaw = 0;
+      this.targetAimPitch = 0;
       this.aimYaw = 0;
       this.aimPitch = 0;
-    } else if (gyroActive) {
-      this.aimYaw = this.gyro.aimYaw;
-      this.aimPitch = this.gyro.aimPitch;
     } else {
       const { dx, dy } = this.input.consumeAimDelta();
-      const sens = this.gyro.settings.sensitivity;
-      const inv = this.gyro.settings.invertY ? -1 : 1;
+      const sens = this.aimSettings.sensitivity;
       if (dx !== 0 || dy !== 0) {
-        this.aimYaw = Math.max(-0.62, Math.min(0.62, this.aimYaw - dx * 0.0028 * this.gyro.settings.sensX * sens));
-        this.aimPitch = Math.max(-0.42, Math.min(0.38, this.aimPitch - dy * 0.0024 * this.gyro.settings.sensY * sens * inv));
+        this.targetAimYaw = wrapAngle(this.targetAimYaw - dx * 0.0028 * sens);
+        this.targetAimPitch = clamp(this.targetAimPitch - dy * 0.0024 * sens, MIN_AIM_PITCH, MAX_AIM_PITCH);
       }
       const k = this.input.keys;
       const ky = (k.has('KeyJ') ? 1 : 0) - (k.has('KeyL') ? 1 : 0);
       const kp = (k.has('KeyI') ? 1 : 0) - (k.has('KeyK') ? 1 : 0);
-      if (ky) this.aimYaw = Math.max(-0.62, Math.min(0.62, this.aimYaw + ky * 1.15 * sens * dt));
-      if (kp) this.aimPitch = Math.max(-0.42, Math.min(0.38, this.aimPitch + kp * 0.95 * sens * inv * dt));
+      if (ky) this.targetAimYaw = wrapAngle(this.targetAimYaw + ky * 1.15 * sens * dt);
+      if (kp) this.targetAimPitch = clamp(this.targetAimPitch + kp * 0.95 * sens * dt, MIN_AIM_PITCH, MAX_AIM_PITCH);
+
+      const alpha = 1 - Math.exp(-26 * dt);
+      this.aimYaw = wrapAngle(this.aimYaw + angleDelta(this.targetAimYaw, this.aimYaw) * alpha);
+      this.aimPitch += (this.targetAimPitch - this.aimPitch) * alpha;
     }
 
-    const aimWorldYaw = this.flight.yaw + this.aimYaw;
-    const cosPitch = Math.cos(this.aimPitch);
-    this.aimDir.set(
-      Math.sin(aimWorldYaw) * cosPitch,
-      Math.sin(this.aimPitch),
-      Math.cos(aimWorldYaw) * cosPitch,
-    ).normalize();
-    this.aimTargetPoint.copy(this.flight.pos).addScaledVector(this.aimDir, 240);
+    this.updateAimRay();
 
     this.targeting.update(dt, this.flight.pos, this.flight.yaw, this.heli, this.aimDir);
     this.targeting.updateWreckEffects(dt);
@@ -771,6 +798,7 @@ export class Game {
     }
 
     this.chase.update(dt, this.flight.pos, this.flight.yaw, this.flight.speedNorm, this.heightAt, this.flight, this.aimYaw, this.aimPitch);
+    this.updateAimRay();
     if (this.worldUpdate) this.worldUpdate(now / 1000);
     this.renderer.render(this.scene, this.camera);
     this.updateAimReticle();
