@@ -4,7 +4,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export class TargetingSystem {
   constructor(scene, mission, unitDefs) {
     this.scene=scene; this.targets=[]; this.selectedIndex=-1; this.lock=0; this.lockDuration=1.15; this.maxLockRange=900; this.maxLockAngle=0.42;
-    this.radarRange=1000; this.tmp=new THREE.Vector3(); this.wreckEffects=[]; this.maxWreckEffects=24;
+    this.radarRange=1000; this.tmp=new THREE.Vector3(); this.aimForward=new THREE.Vector3(); this.wreckEffects=[]; this.maxWreckEffects=24;
     for (const spec of mission.units) {
       const def=unitDefs[spec.unit]; if(!def) continue;
       const group=new THREE.Group();
@@ -48,29 +48,39 @@ export class TargetingSystem {
     this.createRadar();
   }
   createRadar(){
-    const el=document.createElement('div'); el.id='radarPanel'; el.innerHTML='<div class="radarTitle">TACTICAL RADAR <span id="radarRange">1.0 KM</span></div><canvas id="radarCanvas" width="160" height="160"></canvas><div id="radarLegend">● FRIEND &nbsp; <b>● HOSTILE</b></div>';
+    const el=document.createElement('div'); el.id='radarPanel'; el.innerHTML='<div class="radarTitle">RADAR <span id="radarRange">1.0 KM</span></div><canvas id="radarCanvas" width="112" height="112"></canvas>';
     document.body.appendChild(el);
-    const panel=document.createElement('div'); panel.id='targetPanel'; panel.innerHTML='<div class="targetTop"><span>HOSTILE TARGET</span><span id="lockState">SEARCHING</span></div><div id="targetName">NO TARGET</div><div class="targetBar"><i id="targetHealth"></i></div><div id="targetDistance">-- m</div><div id="lockBar"><i id="lockFill"></i></div><div class="targetActions"><button id="cycleTarget">NEXT TARGET</button><button id="lockTarget">LOCK</button></div>';
+    const panel=document.createElement('div'); panel.id='targetPanel'; panel.innerHTML='<div class="targetTop"><span>TARGET</span><span id="lockState">SEARCHING</span></div><div id="targetName">NO TARGET</div><div class="targetBar"><i id="targetHealth"></i></div><div class="targetMeta"><span id="targetDistance">-- m</span><div id="lockBar"><i id="lockFill"></i></div></div><div class="targetActions"><button type="button" id="cycleTarget">NEXT</button><button type="button" id="lockTarget">LOCK</button></div>';
     document.body.appendChild(panel);
     const c=document.getElementById('radarCanvas'); this.ctx=c.getContext('2d');
     this.radarCanvas=c;
+    this.uiTimer=0;
     this.radarRangeEl=document.getElementById('radarRange'); this.targetNameEl=document.getElementById('targetName'); this.targetHealthEl=document.getElementById('targetHealth'); this.targetDistanceEl=document.getElementById('targetDistance'); this.lockStateEl=document.getElementById('lockState'); this.lockFillEl=document.getElementById('lockFill');
-    document.getElementById('cycleTarget').addEventListener('click',()=>this.nextTarget());
-    document.getElementById('lockTarget').addEventListener('click',()=>this.manualLock=true);
+    document.getElementById('cycleTarget').addEventListener('click',()=>{this.nextTarget();this.uiTimer=1;});
+    document.getElementById('lockTarget').addEventListener('click',()=>{this.manualLock=true;this.uiTimer=1;});
   }
   get selected(){return this.targets[this.selectedIndex]||null;}
   nextTarget(){const alive=this.targets.map((t,i)=>t.alive?i:-1).filter(i=>i>=0); if(!alive.length){this.selectedIndex=-1;return;} const at=alive.indexOf(this.selectedIndex); this.selectedIndex=alive[(at+1)%alive.length]; this.lock=0; this.manualLock=true;}
   chooseNearest(pos,forward){let best=-1,score=Infinity; for(let i=0;i<this.targets.length;i++){const t=this.targets[i];if(!t.alive)continue;const d=pos.distanceTo(t.group.position);if(d>this.maxLockRange)continue;this.tmp.subVectors(t.group.position,pos).normalize();const dot=this.tmp.dot(forward);if(dot<Math.cos(this.maxLockAngle))continue;const s=d+(1-dot)*300;if(s<score){score=s;best=i;}} if(best>=0&&this.selectedIndex<0)this.selectedIndex=best;}
-  update(dt,pos,yaw,heli){const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));this.chooseNearest(pos,forward);let t=this.selected;let inCone=false,dist=0;
+  update(dt,pos,yaw,heli,aimDir=null){
+    if(aimDir){this.aimForward.copy(aimDir).normalize();}else{this.aimForward.set(Math.sin(yaw),0,Math.cos(yaw));}
+    const forward=this.aimForward;
+    this.chooseNearest(pos,forward);let t=this.selected;let inCone=false,dist=0;
     if(t&&t.alive){dist=pos.distanceTo(t.group.position);this.tmp.subVectors(t.group.position,pos).normalize();inCone=this.tmp.dot(forward)>Math.cos(this.maxLockAngle)&&dist<=this.maxLockRange;}
     if(t&&t.alive&&inCone&&(this.manualLock||true))this.lock=Math.min(1,this.lock+dt/this.lockDuration);else this.lock=Math.max(0,this.lock-dt*1.6);
     if(t&&!t.alive){this.selectedIndex=-1;this.lock=0;}
-    this.manualLock=false; this.drawRadar(pos,yaw); this.updatePanel(pos,t,dist);
+    this.manualLock=false;
+    this.uiTimer += dt;
+    if (this.uiTimer >= 0.065) {
+      this.uiTimer = 0;
+      this.drawRadar(pos,yaw);
+      this.updatePanel(pos,t,dist);
+    }
   }
-  updatePanel(pos,t,d){this.targetNameEl.textContent=t&&t.alive?t.name.toUpperCase():'NO TARGET';this.targetHealthEl.style.width=t&&t.alive?`${100*t.hp/t.maxHp}%`:'0%';this.targetDistanceEl.textContent=t&&t.alive?`${Math.round(d)} m`:'-- m';this.lockFillEl.style.width=`${this.lock*100}%`;this.lockStateEl.textContent=this.lock>=1?'LOCKED':(t&&t.alive?'ACQUIRING':'SEARCHING');this.lockStateEl.classList.toggle('locked',this.lock>=1);}
-  drawRadar(pos,yaw){const c=this.ctx,w=c.width,h=c.height,cx=w/2,cy=h/2,r=66; c.clearRect(0,0,w,h);c.fillStyle='rgba(3,18,15,.92)';c.beginPath();c.arc(cx,cy,r+7,0,Math.PI*2);c.fill();c.strokeStyle='rgba(110,190,145,.55)';c.lineWidth=1;for(const f of [.33,.66,1]){c.beginPath();c.arc(cx,cy,r*f,0,Math.PI*2);c.stroke();}c.beginPath();c.moveTo(cx-r,cy);c.lineTo(cx+r,cy);c.moveTo(cx,cy-r);c.lineTo(cx,cy+r);c.stroke();
-    const co=Math.cos(-yaw),si=Math.sin(-yaw);for(const t of this.targets){if(!t.alive)continue;const dx=t.group.position.x-pos.x,dz=t.group.position.z-pos.z;const rx=dx*co-dz*si,rz=dx*si+dz*co;const scale=r/this.radarRange;const x=cx+rx*scale,y=cy-rz*scale;if(Math.hypot(x-cx,y-cy)>r)continue;c.fillStyle=t===this.selected?'#ffd45c':'#ff6255';c.beginPath();c.arc(x,y,t===this.selected?4:3,0,Math.PI*2);c.fill();}
-    c.fillStyle='#72e6a0';c.beginPath();c.moveTo(cx,cy-6);c.lineTo(cx-4,cy+5);c.lineTo(cx+4,cy+5);c.closePath();c.fill();this.radarRangeEl.textContent=`${(this.radarRange/1000).toFixed(1)} KM`;}
+  updatePanel(pos,t,d){this.targetNameEl.textContent=t&&t.alive?t.name.toUpperCase():'NO TARGET';this.targetHealthEl.style.width=t&&t.alive?`${100*t.hp/t.maxHp}%`:'0%';this.targetDistanceEl.textContent=t&&t.alive?`${Math.round(d)} m`:'-- m';this.lockFillEl.style.width=`${this.lock*100}%`;this.lockStateEl.textContent=this.lock>=1?'LOCKED':(t&&t.alive?'LOCKING':'SCAN');this.lockStateEl.classList.toggle('locked',this.lock>=1);}
+  drawRadar(pos,yaw){const c=this.ctx,w=c.width,h=c.height,cx=w/2,cy=h/2,r=46; c.clearRect(0,0,w,h);c.fillStyle='rgba(3,18,15,.9)';c.beginPath();c.arc(cx,cy,r+5,0,Math.PI*2);c.fill();c.strokeStyle='rgba(110,190,145,.5)';c.lineWidth=1;for(const f of [.35,.7,1]){c.beginPath();c.arc(cx,cy,r*f,0,Math.PI*2);c.stroke();}c.beginPath();c.moveTo(cx-r,cy);c.lineTo(cx+r,cy);c.moveTo(cx,cy-r);c.lineTo(cx,cy+r);c.stroke();
+    const co=Math.cos(-yaw),si=Math.sin(-yaw);for(const t of this.targets){if(!t.alive)continue;const dx=t.group.position.x-pos.x,dz=t.group.position.z-pos.z;const rx=dx*co-dz*si,rz=dx*si+dz*co;const scale=r/this.radarRange;const x=cx+rx*scale,y=cy-rz*scale;if(Math.hypot(x-cx,y-cy)>r)continue;c.fillStyle=t===this.selected?'#ffd45c':'#ff6255';c.beginPath();c.arc(x,y,t===this.selected?3.2:2.4,0,Math.PI*2);c.fill();}
+    c.fillStyle='#72e6a0';c.beginPath();c.moveTo(cx,cy-5);c.lineTo(cx-3.5,cy+4);c.lineTo(cx+3.5,cy+4);c.closePath();c.fill();}
   damage(target,amount){
     if(!target||!target.alive)return false;
     target.hp=Math.max(0,target.hp-amount);

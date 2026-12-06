@@ -21,8 +21,9 @@ export class EnemyAISystem {
   }
   createHud(){
     const el=document.createElement('div');el.id='playerHealthPanel';
-    el.innerHTML='<div><span>HELICOPTER INTEGRITY</span><b id="playerHpText">100%</b></div><div class="playerHpTrack"><i id="playerHpFill"></i></div><div id="incomingAlert">HOSTILE ACTIVITY</div>';
-    document.body.appendChild(el);this.hpText=document.getElementById('playerHpText');this.hpFill=document.getElementById('playerHpFill');this.alert=document.getElementById('incomingAlert');
+    el.innerHTML='<div><span>HULL</span><b id="playerHpText">100%</b></div><div class="playerHpTrack"><i id="playerHpFill"></i></div>';
+    document.body.appendChild(el);this.hpText=document.getElementById('playerHpText');this.hpFill=document.getElementById('playerHpFill');this.alert=null;
+    this.tmpStart=new THREE.Vector3(); this.tmpAim=new THREE.Vector3();
   }
   update(dt,playerPos,playerYaw){
     this.clock+=dt;this.damageCooldown=Math.max(0,this.damageCooldown-dt);this.alertTimer=Math.max(0,this.alertTimer-dt);if(this.alertTimer===0)this.alert?.classList.remove('hit');this.playerPos.copy(playerPos);
@@ -55,22 +56,24 @@ export class EnemyAISystem {
       const p=this.shots[i];p.life-=dt;p.mesh.position.addScaledVector(p.dir,p.speed*dt);
       if(p.mesh.position.distanceTo(playerPos)<4&&this.damageCooldown<=0&&this.playerHp>0){
         const previousHp=this.playerHp;this.playerHp=Math.max(0,this.playerHp-p.damage);this.damageCooldown=0.32;this.updateHud();this.hits++;this.onPlayerDamage?.(previousHp-this.playerHp);
-        this.alert?.classList.add('hit');this.alertTimer=0.18;if(this.playerHp<=0)this.destroyed=true;
+        this.alertTimer=0.18;if(this.playerHp<=0)this.destroyed=true;
         this.removeShot(i);continue;
       }
       if(p.life<=0||p.mesh.position.y<0)this.removeShot(i);
     }
   }
   spawnShot(enemy,playerPos){
-    const start=enemy.group.position.clone();start.y+=enemy.category==='air'?1.5:2.4;
-    const aim=playerPos.clone();aim.y+=1;const dir=aim.sub(start).normalize();
-    const mesh=new THREE.Mesh(this.sharedGeo,this.sharedMat);mesh.position.copy(start);this.scene.add(mesh);
-    this.shots.push({mesh,dir,speed:enemy.category==='air'?105:82,life:Math.min(7,start.distanceTo(playerPos)/82+1),damage:enemy.category==='air'?5:4});
+    this.tmpStart.copy(enemy.group.position); this.tmpStart.y+=enemy.category==='air'?1.5:2.4;
+    this.tmpAim.copy(playerPos); this.tmpAim.y+=1;
+    const dist = this.tmpStart.distanceTo(this.tmpAim);
+    const dir = this.tmpAim.sub(this.tmpStart).normalize().clone();
+    const mesh=new THREE.Mesh(this.sharedGeo,this.sharedMat);mesh.position.copy(this.tmpStart);this.scene.add(mesh);
+    this.shots.push({mesh,dir,speed:enemy.category==='air'?105:82,life:Math.min(7,dist/82+1),damage:enemy.category==='air'?5:4});
     this.shotsFired++;
   }
   getDiagnostics(){return {activeEnemies:this.activeEnemies,activeShots:this.shots.length,shotsFired:this.shotsFired,hits:this.hits,playerHp:this.playerHp,threat:this.lastThreat,destroyed:this.destroyed};
   }
   removeShot(i){const p=this.shots[i];this.scene.remove(p.mesh);this.shots.splice(i,1);}
-  updateHud(){if(this.hpText)this.hpText.textContent=`${Math.ceil(this.playerHp)}%`;if(this.hpFill)this.hpFill.style.width=`${this.playerHp}%`;if(this.alert)this.alert.textContent=this.destroyed?'HELICOPTER DISABLED':'HOSTILE ACTIVITY';}
+  updateHud(){if(this.hpText)this.hpText.textContent=`${Math.ceil(this.playerHp)}%`;if(this.hpFill)this.hpFill.style.width=`${this.playerHp}%`;}
   dispose(){for(const p of this.shots)this.scene.remove(p.mesh);this.shots.length=0;document.getElementById('playerHealthPanel')?.remove();this.sharedGeo.dispose();this.sharedMat.dispose();}
 }

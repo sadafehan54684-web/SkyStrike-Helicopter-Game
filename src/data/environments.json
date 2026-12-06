@@ -1,12 +1,12 @@
 [
   {
     "id": "island_dusk",
-    "sky": "#8a8466",
-    "fog": "#8a8466",
-    "sea": "#3b4a3f",
-    "sunColor": "#ffd9a0",
-    "sunIntensity": 2.2,
-    "hemiSky": "#b8b08a",
-    "hemiGround": "#4a4636"
+    "sky": "#8fb6cc",
+    "fog": "#a8c4cf",
+    "sea": "#1d5163",
+    "sunColor": "#fff1d0",
+    "sunIntensity": 2.45,
+    "hemiSky": "#bfe2f5",
+    "hemiGround": "#4b563c"
   }
 ]

@@ -1,15 +1,5 @@
 import * as THREE from 'three';
-
-const STORAGE_KEY = 'skystrike_campaign_v1';
-const RANKS = [
-  { name: 'CADET', xp: 0 },
-  { name: 'PILOT', xp: 500 },
-  { name: 'FLIGHT OFFICER', xp: 1200 },
-  { name: 'CAPTAIN', xp: 2500 },
-  { name: 'MAJOR', xp: 5000 },
-  { name: 'COLONEL', xp: 9000 },
-  { name: 'ACE COMMANDER', xp: 15000 },
-];
+import { getRankInfo, readProgress as readStoredProgress, saveProgress as writeStoredProgress } from '../core/progress.js';
 
 export class CampaignSystem {
   constructor(scene, mission, targeting, onComplete) {
@@ -34,30 +24,17 @@ export class CampaignSystem {
   }
 
   readProgress() {
-    try {
-      const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-      return {
-        completed: Array.isArray(value.completed) ? value.completed : [],
-        xp: Number(value.xp) || 0,
-        bestTime: value.bestTime || {},
-        totalSorties: Number(value.totalSorties) || 0,
-        totalKills: Number(value.totalKills) || 0,
-        totalFlightSeconds: Number(value.totalFlightSeconds) || 0,
-        medals: Array.isArray(value.medals) ? value.medals : [],
-      };
-    } catch {
-      return { completed: [], xp: 0, bestTime: {}, totalSorties: 0, totalKills: 0, totalFlightSeconds: 0, medals: [] };
-    }
+    return readStoredProgress();
   }
 
   saveProgress() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.progress)); } catch { /* storage may be unavailable */ }
+    writeStoredProgress(this.progress);
   }
 
   createUI() {
     this.panel = document.createElement('section');
     this.panel.id = 'missionPanel';
-    this.panel.innerHTML = '<div class="missionEyebrow">ACTIVE OPERATION <span id="missionNumber">01</span></div><div id="missionTitle"></div><div id="missionObjective"></div><div class="missionProgress"><i id="missionProgressFill"></i></div><div class="missionFooter"><span id="missionStep">OBJECTIVE 1/3</span><span id="missionState">IN PROGRESS</span></div>';
+    this.panel.innerHTML = '<div class="missionEyebrow"><span id="missionStep">OBJ 1/3</span><span id="missionTitle"></span><span id="missionState">ENGAGE</span></div><div id="missionObjective"></div><div class="missionProgress"><i id="missionProgressFill"></i></div>';
     document.body.appendChild(this.panel);
     this.titleEl = this.panel.querySelector('#missionTitle');
     this.objectiveEl = this.panel.querySelector('#missionObjective');
@@ -154,16 +131,12 @@ export class CampaignSystem {
   }
 
   getRank() {
-    let rank = RANKS[0];
-    for (const item of RANKS) if (this.progress.xp >= item.xp) rank = item;
-    return rank;
+    return getRankInfo(this.progress.xp).rank;
   }
 
   renderProfile() {
     if (!this.profile) return;
-    const rank = this.getRank();
-    const next = RANKS.find(item => item.xp > this.progress.xp);
-    const progress = next ? Math.max(0, Math.min(100, ((this.progress.xp - rank.xp) / (next.xp - rank.xp)) * 100)) : 100;
+    const { rank, next, pct: progress } = getRankInfo(this.progress.xp);
     this.profile.querySelector('#profileRank').textContent = rank.name;
     this.profile.querySelector('#profileXpFill').style.width = `${progress}%`;
     this.profile.querySelector('#profileXpText').textContent = next ? `${this.progress.xp} XP  •  ${next.xp - this.progress.xp} XP TO ${next.name}` : `${this.progress.xp} XP  •  MAX RANK`;

@@ -8,45 +8,231 @@
 <body>
   <canvas id="game"></canvas>
 
-  <div id="stats">
+  <!-- Main Menu & 3D Carrier Hangar UI -->
+  <div id="mainMenu" class="hidden">
+    <header id="menuTopBar">
+      <div class="menuBrand">
+        <span class="menuBrandMark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h20M12 3v5M7 8h10l2 4-7 7-7-7 2-4z"/></svg>
+        </span>
+        <div>
+          <div class="menuBrandTitle">SKY STRIKE</div>
+          <div class="menuBrandSub">CVN-07 CARRIER DECK</div>
+        </div>
+      </div>
+
+      <nav id="menuTopNav" aria-label="Main menu navigation">
+        <button type="button" data-nav="home" class="active">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>
+          <span>HOME</span>
+        </button>
+        <button type="button" data-nav="news">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h14v14H4zM18 9h2v10H6M7 9h8M7 13h8M7 17h5"/></svg>
+          <span>NEWS</span>
+        </button>
+        <button type="button" data-nav="missions">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          <span>MISSIONS</span>
+        </button>
+        <button type="button" data-nav="achievements">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.6 5.2 5.7.8-4.1 4 1 5.7-5.2-2.7-5.2 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>
+          <span>ACHIEVEMENTS</span>
+        </button>
+        <button type="button" data-nav="settings">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 00.3 1.8l.1.1a2 2 0 01-2.8 2.8l-.1-.1a1.6 1.6 0 00-1.8-.3 1.6 1.6 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.6 1.6 0 00-1-1.5 1.6 1.6 0 00-1.8.3l-.1.1a2 2 0 01-2.8-2.8l.1-.1a1.6 1.6 0 00.3-1.8 1.6 1.6 0 00-1.5-1H3a2 2 0 010-4h.1a1.6 1.6 0 001.5-1 1.6 1.6 0 00-.3-1.8l-.1-.1a2 2 0 012.8-2.8l.1.1a1.6 1.6 0 001.8.3h.1a1.6 1.6 0 001-1.5V3a2 2 0 014 0v.1a1.6 1.6 0 001 1.5 1.6 1.6 0 001.8-.3l.1-.1a2 2 0 012.8 2.8l-.1.1a1.6 1.6 0 00-.3 1.8v.1a1.6 1.6 0 001.5 1H21a2 2 0 010 4h-.1a1.6 1.6 0 00-1.5 1z"/></svg>
+          <span>SETTINGS</span>
+        </button>
+        <button type="button" data-nav="hangar">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10l9-6 9 6v10H3zM7 20v-7h10v7"/></svg>
+          <span>HANGAR</span>
+        </button>
+      </nav>
+
+      <div class="menuTopRight">
+        <button type="button" id="menuFullscreenBtn" class="menuUtilityBtn" aria-label="Toggle fullscreen landscape">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H4v4M16 3h4v4M8 21H4v-4M16 21h4v-4"/></svg>
+          <span id="menuFullscreenText">FULLSCREEN</span>
+        </button>
+        <button type="button" id="menuPilotBtn" class="menuUtilityBtn" aria-label="Open pilot profile">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-3.8 4.8-5 8-5s6.4 1.2 8 5"/></svg>
+          <span id="menuPilotText">LVL 1 · CADET</span>
+        </button>
+        <button type="button" id="menuQuickSettingsBtn" class="menuUtilityBtn iconOnly" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="11" cy="18" r="2" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Left Helicopter Info Panel -->
+    <aside id="menuHeliPanel" aria-label="Selected helicopter specifications">
+      <div class="heliPanelHeader">
+        <div>
+          <div class="heliKicker">ACTIVE AIRFRAME</div>
+          <h2 id="menuHeliName">VIPER</h2>
+        </div>
+        <div class="heliFleetCtrl">
+          <button type="button" id="heliPrevBtn" class="hidden" aria-label="Previous helicopter">&lsaquo;</button>
+          <span id="menuHeliFleet">1 / 1</span>
+          <button type="button" id="heliNextBtn" class="hidden" aria-label="Next helicopter">&rsaquo;</button>
+        </div>
+      </div>
+
+      <div class="heliRankTag" id="menuHeliLevel">LVL 1 · CADET</div>
+
+      <div class="heliStatsGrid">
+        <div class="heliStatCell">
+          <span>HP</span>
+          <b id="menuHeliHp">100 HP</b>
+        </div>
+        <div class="heliStatCell">
+          <span>TOP SPEED</span>
+          <b id="menuHeliSpeed">162 km/h</b>
+        </div>
+        <div class="heliStatCell">
+          <span>TURN RATE</span>
+          <b id="menuHeliTurn">86 °/s</b>
+        </div>
+        <div class="heliStatCell">
+          <span>LOADOUT</span>
+          <b id="menuHeliLoadout">MACHINE GUN</b>
+        </div>
+      </div>
+
+      <div id="menuInspectHint" class="heliHint">TAP HELI OR DRAG TO INSPECT</div>
+    </aside>
+
+    <!-- Hangar Camera Inspection Presets -->
+    <div id="menuHangarBar" class="hidden" aria-label="Hangar camera angles">
+      <button type="button" data-cam="hangar" class="active">HANGAR</button>
+      <button type="button" data-cam="cockpit">COCKPIT</button>
+      <button type="button" data-cam="ordnance">ORDNANCE</button>
+      <button type="button" data-cam="rotor">ROTOR &amp; TAIL</button>
+    </div>
+
+    <!-- Contextual Drawer for News / Missions / Armory / Campaign / Achievements / Settings / Competition -->
+    <section id="menuDrawer" class="hidden" aria-live="polite">
+      <div class="menuDrawerHeader">
+        <div>
+          <div id="menuDrawerKicker">OPERATION</div>
+          <h3 id="menuDrawerTitle">MISSIONS</h3>
+        </div>
+        <button type="button" id="menuDrawerClose" aria-label="Close panel">CLOSE &times;</button>
+      </div>
+      <div id="menuDrawerBody"></div>
+    </section>
+
+    <!-- Bottom 5 Wide Cards + Start Mission Action -->
+    <footer id="menuBottomBar">
+      <div id="menuBottomCards">
+        <button type="button" class="menuNavCard" data-card="hangar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10l9-6 9 6v10H3zM7 20v-7h10v7"/></svg>
+          <div class="cardText"><strong>HANGAR</strong><span>INSPECT VIPER</span></div>
+        </button>
+        <button type="button" class="menuNavCard" data-card="armory">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 16l6-6 3 3 7-7M15 6h5v5M5 19h14"/></svg>
+          <div class="cardText"><strong>ARMORY</strong><span>WEAPONS</span></div>
+        </button>
+        <button type="button" class="menuNavCard" data-card="missions">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M19 12h4"/></svg>
+          <div class="cardText"><strong>MISSIONS</strong><span>OPERATIONS</span></div>
+        </button>
+        <button type="button" class="menuNavCard" data-card="campaign">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l2.6 5.2 5.7.8-4.1 4 1 5.7-5.2-2.7-5.2 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>
+          <div class="cardText"><strong>CAMPAIGN</strong><span>SERVICE RECORD</span></div>
+        </button>
+        <button type="button" class="menuNavCard" data-card="competition">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4h12v4a6 6 0 01-12 0V4zM9 14v5M15 14v5M7 20h10"/></svg>
+          <div class="cardText"><strong>COMPETITION</strong><span>COMING SOON</span></div>
+        </button>
+      </div>
+
+      <button type="button" id="menuPlayBtn">
+        <span class="playIcon" aria-hidden="true">&#9654;</span>
+        <span>START MISSION</span>
+      </button>
+    </footer>
+  </div>
+
+  <!-- Gameplay HUD (hidden on Main Menu) -->
+  <div id="stats" class="hidden">
     <div id="statsMain">-- FPS</div>
     <div id="statsSub"></div>
   </div>
 
-  <div id="topbar">
-    <button data-q="LOW">LOW</button>
-    <button data-q="MEDIUM">MED</button>
-    <button data-q="HIGH">HIGH</button>
-    <button id="cameraBtn">CAM: FAR</button>
-    <button id="resetCamBtn" aria-label="Reset camera">CAM RESET</button>
-    <button id="benchBtn">BENCH 60s</button>
-    <button id="soundBtn" aria-label="Toggle sound">SFX ON</button>
-    <button id="profileBtn" aria-label="Pilot profile">PILOT</button>
+  <div id="topbar" class="hidden">
+    <button type="button" id="recenterBtn" aria-label="Recenter aim">RECENTER</button>
+    <button type="button" id="fullscreenBtn" aria-label="Toggle fullscreen landscape">FS</button>
+    <button type="button" id="pauseBtn" aria-label="Pause and settings">PAUSE</button>
   </div>
 
-  <div id="flightInfo">ALT 0 m &nbsp; SPD 0 km/h</div>
-  <div id="flightStatus" class="flightStatus stable" aria-live="polite">FLIGHT STATUS: STABLE</div>
-  <div id="aimReticle" aria-hidden="true"><i class="reticleTop"></i><i class="reticleRight"></i><i class="reticleBottom"></i><i class="reticleLeft"></i><b></b></div>
-  <div id="soundPanel" class="hidden"><label for="soundVolume">SOUND VOLUME</label><input id="soundVolume" type="range" min="0" max="1" step="0.05" value="0.42"></div>
-  <div id="weaponHud">
-    <div class="weaponHead"><span id="weaponName">MACHINE GUN</span><span id="weaponAmmo">AMMO: ∞</span></div>
+  <div id="flightInfo" class="hidden">ALT 0 m · SPD 0 km/h</div>
+  <div id="flightStatus" class="flightStatus stable hidden" aria-live="polite">FLIGHT STATUS: STABLE</div>
+  <div id="aimReticle" class="hidden" aria-hidden="true"><i class="reticleTop"></i><i class="reticleRight"></i><i class="reticleBottom"></i><i class="reticleLeft"></i><b></b></div>
+
+  <div id="weaponHud" class="hidden">
+    <div class="weaponHead"><span id="weaponName">MACHINE GUN</span><span id="weaponAmmo">∞</span></div>
     <div class="weaponSelect">
-      <button data-weapon="gun_20mm" class="active">GUN</button>
-      <button data-weapon="rocket_70">ROCKET</button>
-      <button data-weapon="missile_guided">MISSILE</button>
+      <button type="button" data-weapon="gun_20mm" class="active">GUN</button>
+      <button type="button" data-weapon="rocket_70">ROCKET</button>
+      <button type="button" data-weapon="missile_guided">MISSILE</button>
     </div>
-    <div id="weaponCount">PROJECTILES 0</div>
   </div>
 
-  <div id="controls">
+  <div id="controls" class="hidden">
     <div id="stickZone"><div id="stickKnob"></div></div>
-    <button id="altUp" class="cbtn alt">ALT +</button>
-    <button id="altDown" class="cbtn alt">ALT &minus;</button>
-    <button id="fireBtn" class="cbtn fire">FIRE</button>
-    <button id="nextWeaponBtn" class="cbtn nextWeapon">NEXT<br>WEAPON</button>
+    <button type="button" id="altUp" class="cbtn alt" aria-label="Climb">ALT +</button>
+    <button type="button" id="altDown" class="cbtn alt" aria-label="Descend">ALT &minus;</button>
+    <button type="button" id="fireBtn" class="cbtn fire" aria-label="Fire weapon">FIRE</button>
   </div>
 
   <div id="benchResult" class="hidden"></div>
+
+  <!-- In-Flight Pause, Settings & Diagnostics Modal -->
+  <div id="pauseOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+    <div class="pauseCard">
+      <div class="pauseKicker">FLIGHT OPERATIONS</div>
+      <h2 id="pauseTitle">MISSION PAUSED</h2>
+
+      <div class="pauseSection">
+        <div class="pauseSecLabel">GYROSCOPE AIMING</div>
+        <div id="pauseGyroStatus" class="pauseGyroStatus">CHECKING GYRO SENSOR...</div>
+        <div class="pauseRow">
+          <button type="button" id="pauseGyroToggleBtn" class="pauseMiniBtn">GYRO: ON</button>
+          <button type="button" id="pauseCalibrateBtn" class="pauseMiniBtn">CALIBRATE</button>
+          <button type="button" id="pauseRecenterBtn" class="pauseMiniBtn">RECENTER</button>
+        </div>
+      </div>
+
+      <div class="pauseSection">
+        <div class="pauseSecLabel">GRAPHICS &amp; CAMERA</div>
+        <div class="pauseRow">
+          <button type="button" data-q="LOW" class="pauseMiniBtn">LOW</button>
+          <button type="button" data-q="MEDIUM" class="pauseMiniBtn">MED</button>
+          <button type="button" data-q="HIGH" class="pauseMiniBtn">HIGH</button>
+          <button type="button" id="cameraBtn" class="pauseMiniBtn">CAM: FAR</button>
+          <button type="button" id="resetCamBtn" class="pauseMiniBtn">RESET</button>
+        </div>
+      </div>
+
+      <div class="pauseSection">
+        <div class="pauseSecLabel">AUDIO &amp; TOOLS</div>
+        <div class="pauseAudioRow">
+          <button type="button" id="soundBtn" class="pauseMiniBtn">SFX ON</button>
+          <input id="soundVolume" type="range" min="0" max="1" step="0.05" value="0.42" aria-label="Sound volume">
+        </div>
+        <div class="pauseRow" style="margin-top:6px">
+          <button type="button" id="diagBtn" class="pauseMiniBtn">DIAG: OFF</button>
+          <button type="button" id="benchBtn" class="pauseMiniBtn">BENCH 60s</button>
+          <button type="button" id="profileBtn" class="pauseMiniBtn">PILOT</button>
+        </div>
+      </div>
+
+      <div class="pauseActions">
+        <button type="button" id="pauseResumeBtn" class="pauseBtnPrimary">RESUME FLIGHT</button>
+        <button type="button" id="pauseReturnMenuBtn" class="pauseBtnSecondary">RETURN TO MAIN MENU</button>
+      </div>
+    </div>
+  </div>
 
   <div id="loading">
     <div class="loadTitle">SKY STRIKE</div>
