@@ -11,11 +11,13 @@ export class EnemyAISystem {
     this.sharedGeo=new THREE.SphereGeometry(0.32,6,5);
     this.sharedMat=new THREE.MeshBasicMaterial({color:0xff684b});
     this.playerHp=100; this.maxPlayerHp=100; this.damageCooldown=0;
+    this.shotsFired=0; this.hits=0; this.activeEnemies=0; this.lastThreat='NONE';
     this.aiStates=new Map();
     for(const t of targeting.targets){
       this.aiStates.set(t,{fire:1.2+Math.random()*1.8,phase:Math.random()*Math.PI*2,origin:t.group.position.clone()});
     }
     this.createHud();
+    this.updateHud();
   }
   createHud(){
     const el=document.createElement('div');el.id='playerHealthPanel';
@@ -23,10 +25,13 @@ export class EnemyAISystem {
     document.body.appendChild(el);this.hpText=document.getElementById('playerHpText');this.hpFill=document.getElementById('playerHpFill');this.alert=document.getElementById('incomingAlert');
   }
   update(dt,playerPos,playerYaw){
-    this.clock+=dt;this.damageCooldown=Math.max(0,this.damageCooldown-dt);this.playerPos.copy(playerPos);
+    this.clock+=dt;this.damageCooldown=Math.max(0,this.damageCooldown-dt);this.alertTimer=Math.max(0,this.alertTimer-dt);if(this.alertTimer===0)this.alert?.classList.remove('hit');this.playerPos.copy(playerPos);
+    this.activeEnemies=0; this.lastThreat='NONE';
     for(const t of this.targeting.targets){
-      if(!t.alive)continue;const s=this.aiStates.get(t);if(!s)continue;
-      const dist=t.group.position.distanceTo(playerPos);s.fire-=dt;
+      if(!t.alive)continue;this.activeEnemies++;const s=this.aiStates.get(t);if(!s)continue;
+      s.fire-=dt;
+      const dist=t.group.position.distanceTo(playerPos);
+      if(dist < 520 && dist < (this.lastThreat==='NONE'?Infinity:520)) this.lastThreat=t.category==='air'?'AIR CONTACT':'GROUND CONTACT';
       if(t.category==='ground'){
         // Face the helicopter with the tank turret; keep the vehicle body stationary.
         const dx=playerPos.x-t.group.position.x,dz=playerPos.z-t.group.position.z;
@@ -48,9 +53,9 @@ export class EnemyAISystem {
     }
     for(let i=this.shots.length-1;i>=0;i--){
       const p=this.shots[i];p.life-=dt;p.mesh.position.addScaledVector(p.dir,p.speed*dt);
-      if(p.mesh.position.distanceTo(playerPos)<4&&this.damageCooldown<=0){
-        this.playerHp=Math.max(0,this.playerHp-p.damage);this.damageCooldown=0.32;this.updateHud();
-        this.alert.classList.add('hit');setTimeout(()=>this.alert?.classList.remove('hit'),180);
+      if(p.mesh.position.distanceTo(playerPos)<4&&this.damageCooldown<=0&&this.playerHp>0){
+        const previousHp=this.playerHp;this.playerHp=Math.max(0,this.playerHp-p.damage);this.damageCooldown=0.32;this.updateHud();this.hits++;this.onPlayerDamage?.(previousHp-this.playerHp);
+        this.alert?.classList.add('hit');this.alertTimer=0.18;if(this.playerHp<=0)this.destroyed=true;
         this.removeShot(i);continue;
       }
       if(p.life<=0||p.mesh.position.y<0)this.removeShot(i);
@@ -61,8 +66,11 @@ export class EnemyAISystem {
     const aim=playerPos.clone();aim.y+=1;const dir=aim.sub(start).normalize();
     const mesh=new THREE.Mesh(this.sharedGeo,this.sharedMat);mesh.position.copy(start);this.scene.add(mesh);
     this.shots.push({mesh,dir,speed:enemy.category==='air'?105:82,life:Math.min(7,start.distanceTo(playerPos)/82+1),damage:enemy.category==='air'?5:4});
+    this.shotsFired++;
+  }
+  getDiagnostics(){return {activeEnemies:this.activeEnemies,activeShots:this.shots.length,shotsFired:this.shotsFired,hits:this.hits,playerHp:this.playerHp,threat:this.lastThreat,destroyed:this.destroyed};
   }
   removeShot(i){const p=this.shots[i];this.scene.remove(p.mesh);this.shots.splice(i,1);}
-  updateHud(){if(this.hpText)this.hpText.textContent=`${Math.ceil(this.playerHp)}%`;if(this.hpFill)this.hpFill.style.width=`${this.playerHp}%`;}
+  updateHud(){if(this.hpText)this.hpText.textContent=`${Math.ceil(this.playerHp)}%`;if(this.hpFill)this.hpFill.style.width=`${this.playerHp}%`;if(this.alert)this.alert.textContent=this.destroyed?'HELICOPTER DISABLED':'HOSTILE ACTIVITY';}
   dispose(){for(const p of this.shots)this.scene.remove(p.mesh);this.shots.length=0;document.getElementById('playerHealthPanel')?.remove();this.sharedGeo.dispose();this.sharedMat.dispose();}
 }

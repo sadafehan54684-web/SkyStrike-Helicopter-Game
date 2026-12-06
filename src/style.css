@@ -79,3 +79,45 @@ button:focus-visible{outline:2px solid #f0dd7a;outline-offset:2px;}
 .missionEyebrow{display:flex;justify-content:space-between;color:#b8c7b7;font-size:8px;letter-spacing:1.2px}.missionEyebrow span{color:#e4c75d}.missionEyebrow+#missionTitle{font-size:12px;letter-spacing:1px;margin:4px 0 6px;color:#f0e8c7}#missionObjective{min-height:24px;line-height:1.4;color:#d7ddce}.missionProgress{height:4px;background:rgba(180,180,150,.2);border-radius:4px;overflow:hidden;margin-top:7px}.missionProgress i{display:block;height:100%;width:0;background:#d9bf58;transition:width .2s}.missionFooter{display:flex;justify-content:space-between;margin-top:5px;color:#aeb8a9;font-size:8px}.missionFooter span:last-child{color:#d8c15d}
 #missionResult{position:fixed;z-index:12;left:50%;top:50%;transform:translate(-50%,-50%);width:min(330px,84vw);padding:22px 20px;text-align:center;background:rgba(8,15,12,.96);border:1px solid rgba(222,196,94,.8);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.55);font-family:monospace;white-space:pre-line}#missionResult .resultKicker{font-size:9px;letter-spacing:2px;color:#aab8a9}#missionResult .resultTitle{font-size:20px;font-weight:900;letter-spacing:2px;color:#e6ce68;margin:8px 0 14px}#resultDetails{font-size:11px;line-height:1.9;color:#e2e3d5}#missionContinue{margin-top:17px;padding:10px 18px;background:#71612a;border:1px solid #e4cf72;border-radius:6px;color:#fff3c3;font:700 10px monospace}
 @media(max-height:420px){#missionPanel{top:calc(116px + env(safe-area-inset-top,0px));width:215px;padding:5px 8px}#missionObjective{min-height:18px;font-size:9px}.missionEyebrow+#missionTitle{margin:2px 0 3px;font-size:10px}#missionPanel .missionProgress{margin-top:4px}}
+
+/* Phase 13: collision-free landscape HUD and compact audio controls */
+#topbar{display:flex;flex-wrap:wrap;justify-content:flex-end;max-width:min(66vw,900px);gap:5px;z-index:8}
+#stats{z-index:8;max-width:30vw}
+#flightInfo{z-index:7;top:calc(8px + env(safe-area-inset-top,0px));max-width:30vw;overflow:hidden;text-overflow:ellipsis}
+#targetPanel{top:calc(66px + env(safe-area-inset-top,0px));width:min(280px,30vw);min-width:180px;z-index:6}
+#radarPanel{z-index:5}
+#playerHealthPanel{top:calc(72px + env(safe-area-inset-top,0px));z-index:5}
+#missionPanel{top:42%;z-index:5;width:min(290px,34vw);transform:translateX(-50%);}
+#soundPanel{position:fixed;right:calc(10px + env(safe-area-inset-right,0px));top:calc(54px + env(safe-area-inset-top,0px));z-index:9;display:flex;align-items:center;gap:10px;padding:9px 11px;background:rgba(7,13,11,.94);border:1px solid rgba(216,198,96,.65);border-radius:8px;font:700 9px monospace;color:#e8e6d8}
+#soundPanel input{width:112px;accent-color:#d8c660;touch-action:pan-x}
+#soundPanel.hidden{display:none!important}
+#topbar #soundBtn{border-color:rgba(216,198,96,.55)}
+@media(max-width:700px){#topbar{max-width:72vw;gap:3px}#topbar button{padding:5px 6px;font-size:9px;min-height:30px}#stats{max-width:25vw}#statsSub{font-size:8px}#flightInfo{top:calc(45px + env(safe-area-inset-top,0px));font-size:10px}#targetPanel{top:calc(82px + env(safe-area-inset-top,0px));width:190px;min-width:0;padding:5px 7px}#playerHealthPanel{top:calc(82px + env(safe-area-inset-top,0px));width:135px;padding:5px 6px}#missionPanel{top:40%;width:min(230px,42vw);min-width:170px;padding:6px 8px}}
+@media(max-height:420px){#targetPanel{top:calc(42px + env(safe-area-inset-top,0px));width:190px}#playerHealthPanel{top:calc(45px + env(safe-area-inset-top,0px));width:132px}#missionPanel{top:39%;width:210px;min-width:0;padding:5px 7px}#soundPanel{top:calc(42px + env(safe-area-inset-top,0px));padding:6px 8px}#soundPanel input{width:82px}}
+
+
+/* Phase 14: persistent pilot progression and medal profile */
+#pilotProfile{position:fixed;z-index:15;left:50%;top:50%;transform:translate(-50%,-50%);width:min(350px,88vw);max-height:78vh;overflow:auto;padding:15px;background:rgba(7,14,12,.97);border:1px solid rgba(220,194,91,.78);border-radius:12px;box-shadow:0 14px 42px rgba(0,0,0,.62);font:600 10px monospace;color:#e9e5d0}
+.profileHead{display:flex;align-items:center;justify-content:space-between;color:#d9c56a;letter-spacing:1.5px;font-size:10px}.profileHead button{background:#273127;border:1px solid #77734a;border-radius:5px;color:#e9e5d0;padding:6px 9px;font:700 9px monospace}
+#profileRank{font-size:22px;font-weight:900;letter-spacing:1.5px;text-align:center;color:#f0d978;margin:17px 0 9px}.profileXpTrack{height:7px;background:rgba(180,180,150,.2);border-radius:8px;overflow:hidden}.profileXpTrack i{display:block;width:0;height:100%;background:linear-gradient(90deg,#9d8237,#f1d66d);transition:width .25s}#profileXpText{text-align:center;color:#c7c9b5;font-size:9px;margin:7px 0 15px}.profileStats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.profileStats div{padding:9px 4px;text-align:center;background:rgba(45,55,42,.65);border:1px solid rgba(180,180,140,.22);border-radius:7px}.profileStats b{display:block;font-size:18px;color:#f0e5b4}.profileStats span{display:block;margin-top:3px;font-size:8px;color:#aeb9a7}.profileMedalTitle{margin:17px 0 7px;color:#d8c76f;letter-spacing:1px}.profileMedal{display:flex;flex-direction:column;gap:3px;padding:8px;margin-top:5px;background:rgba(45,55,42,.48);border-left:2px solid #d5b953;border-radius:4px}.profileMedal b{color:#eee0a0;font-size:9px}.profileMedal span{color:#aeb9a7;font-size:8px}
+@media(max-height:420px){#pilotProfile{width:min(320px,80vw);max-height:82vh;padding:10px}#profileRank{font-size:18px;margin:9px 0 6px}.profileStats div{padding:6px 3px}.profileMedalTitle{margin:10px 0 5px}}
+
+/* Phase 16: flight presentation polish and readable situational cues */
+#flightInfo{z-index:8;letter-spacing:.45px;background:linear-gradient(180deg,rgba(12,19,16,.88),rgba(5,10,9,.72));border-color:rgba(197,184,112,.48);box-shadow:0 3px 14px rgba(0,0,0,.22)}
+.flightStatus{position:fixed;left:50%;top:calc(43px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:7;padding:4px 9px;border-radius:4px;font:700 8px/1.2 monospace;letter-spacing:1.1px;white-space:nowrap;background:rgba(8,15,12,.66);border:1px solid rgba(117,184,139,.35);color:#a9d5b5;pointer-events:none}
+.flightStatus.warning{color:#ffd17a;border-color:rgba(255,174,77,.72);background:rgba(50,23,10,.78);animation:flightPulse 1.15s ease-in-out infinite}
+@keyframes flightPulse{50%{opacity:.62}}
+#aimReticle{position:fixed;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);z-index:3;pointer-events:none;opacity:.68;filter:drop-shadow(0 1px 2px rgba(0,0,0,.9))}
+#aimReticle i{position:absolute;display:block;background:rgba(224,226,192,.9);border-radius:2px}
+#aimReticle .reticleTop,#aimReticle .reticleBottom{width:1px;height:9px;left:21px}
+#aimReticle .reticleTop{top:0}#aimReticle .reticleBottom{bottom:0}
+#aimReticle .reticleLeft,#aimReticle .reticleRight{height:1px;width:9px;top:21px}
+#aimReticle .reticleLeft{left:0}#aimReticle .reticleRight{right:0}
+#aimReticle b{position:absolute;width:3px;height:3px;left:20px;top:20px;border-radius:50%;background:#e7d77c;box-shadow:0 0 5px rgba(231,215,124,.7)}
+#topbar button,#weaponHud button,.targetActions button,.cbtn{transition:background .12s ease,border-color .12s ease,transform .12s ease}
+#topbar button:active,.weaponSelect button:active,.targetActions button:active{transform:translateY(1px);filter:brightness(1.25)}
+#weaponHud{box-shadow:0 5px 18px rgba(0,0,0,.2);backdrop-filter:blur(5px)}
+#radarPanel,#targetPanel,#playerHealthPanel,#missionPanel{backdrop-filter:blur(5px)}
+@media(max-width:700px){.flightStatus{top:calc(72px + env(safe-area-inset-top,0px));font-size:7px;padding:3px 7px}#aimReticle{width:36px;height:36px}#aimReticle .reticleTop,#aimReticle .reticleBottom{left:17px}#aimReticle .reticleLeft,#aimReticle .reticleRight{top:17px}#aimReticle b{left:16px;top:16px}}
+@media(max-height:420px){.flightStatus{top:calc(34px + env(safe-area-inset-top,0px));padding:3px 6px}#aimReticle{opacity:.52}}
+@media(prefers-reduced-motion:reduce){.flightStatus.warning{animation:none}#topbar button,#weaponHud button,.targetActions button,.cbtn{transition:none}}

@@ -11,6 +11,7 @@ import { WeaponSystem } from '../systems/weapons.js';
 import { TargetingSystem } from '../systems/targeting.js';
 import { EnemyAISystem } from '../systems/enemyAI.js';
 import { CampaignSystem } from '../systems/campaign.js';
+import { AudioSystem } from '../systems/audio.js';
 
 const FIXED_DT = 1 / 60;
 const BENCH_SKIP = 5;     // seconds ignored at benchmark start
@@ -26,8 +27,8 @@ export class Game {
       canvas, antialias: false, powerPreference: 'high-performance', alpha: false,
     });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.9;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.shadowMap.enabled = false;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     this.scene = new THREE.Scene();
@@ -45,6 +46,8 @@ export class Game {
     this.heightAt = () => 0;
     this.mission = null;
     this.campaign = null;
+    this.audio = new AudioSystem();
+    this.lastProjectileCount = 0;
 
     this.accum = 0;
     this.last = 0;
@@ -72,6 +75,7 @@ export class Game {
     const env = Data.environments[this.mission.environment];
     const world = buildWorld(this.scene, env);
     this.sun = world.sun;
+    this.worldUpdate = world.update;
     this.heightAt = world.heightAt;
 
     this.heli = createPlaceholderHeli(); // Phase 3 procedural Viper model (no external model download required).
@@ -82,9 +86,9 @@ export class Game {
     this.flight = new FlightModel(Object.values(Data.helis)[0]);
     this.chase = new ChaseCamera(this.camera, Data.camera);
     this.targeting = new TargetingSystem(this.scene, this.mission, Data.units);
-    this.enemyAI = new EnemyAISystem(this.scene, this.targeting);
+    this.enemyAI = new EnemyAISystem(this.scene, this.targeting, () => this.audio.impact());
     this.campaign = new CampaignSystem(this.scene, this.mission, this.targeting);
-    this.weapons = new WeaponSystem(this.scene, Data.weapons, (amount) => this.chase.shake(amount), this.targeting);
+    this.weapons = new WeaponSystem(this.scene, Data.weapons, (amount) => this.chase.shake(amount), this.targeting, this.quality.preset);
     this.resetFlight();
 
     this.bindUI();
@@ -123,6 +127,13 @@ export class Game {
     this.camera.far = p.far;
     this.camera.updateProjectionMatrix();
     if (this.scene.fog) { this.scene.fog.near = p.far * 0.2; this.scene.fog.far = p.far * 0.85; }
+    this.renderer.shadowMap.enabled = p.shadows;
+    if (this.sun && this.sun.shadow) {
+      const shadowSize = this.quality.name === 'HIGH' ? 1536 : (this.quality.name === 'MEDIUM' ? 768 : 512);
+      this.sun.shadow.mapSize.set(shadowSize, shadowSize);
+      this.sun.shadow.needsUpdate = true;
+    }
+    if (this.weapons) this.weapons.setQuality(p);
     if (this.sun && this.sun.castShadow !== p.shadows) {
       this.sun.castShadow = p.shadows;
       this.scene.traverse((o) => {
@@ -133,8 +144,12 @@ export class Game {
   }
 
   resize() {
-    this.renderer.setPixelRatio(this.quality.scale);
-    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
+    const deviceDpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pixelBudgetScale = Math.sqrt(this.quality.preset.pixelBudget / (w * h));
+    const safeScale = Math.max(0.35, Math.min(this.quality.scale, deviceDpr, pixelBudgetScale));
+    this.renderer.setPixelRatio(safeScale);
+    this.renderer.setSize(w, h, false);
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
   }
@@ -171,6 +186,11 @@ export class Game {
     document.querySelectorAll('[data-weapon]').forEach((b) => b.addEventListener('click', () => this.weapons.select(b.dataset.weapon)));
     const nextWeapon = $('nextWeaponBtn');
     if (nextWeapon) nextWeapon.addEventListener('click', () => this.weapons.next());
+    const profileBtn = $('profileBtn');
+    profileBtn?.addEventListener('click', () => this.campaign?.toggleProfile());
+    const soundBtn = $('soundBtn'), soundPanel = $('soundPanel'), volume = $('soundVolume');
+    soundBtn?.addEventListener('click', async () => { await this.audio.resume(); if (!this.audio.unlocked) return; if (soundPanel) soundPanel.classList.toggle('hidden'); this.audio.setEnabled(!this.audio.enabled); soundBtn.textContent = this.audio.enabled ? 'SFX ON' : 'SFX OFF'; soundBtn.classList.toggle('active', this.audio.enabled); });
+    volume?.addEventListener('input', () => this.audio.setVolume(volume.value));
   }
   refreshButtons() {
     document.querySelectorAll('#topbar button[data-q]').forEach((b) =>
@@ -198,6 +218,8 @@ export class Game {
     el.textContent =
       `BENCHMARK (${this.quality.name}, scale ${this.quality.scale.toFixed(2)})\n` +
       `Avg FPS: ${avg.toFixed(1)}\n1% low: ${low1.toFixed(1)}\nMin FPS: ${min.toFixed(1)}\n` +
+      `AI enemies: ${this.enemyAI?.getDiagnostics().activeEnemies ?? 0} | AI shots: ${this.enemyAI?.getDiagnostics().shotsFired ?? 0}\n` +
+      `AI hits: ${this.enemyAI?.getDiagnostics().hits ?? 0} | Player HP: ${this.enemyAI?.getDiagnostics().playerHp ?? 100}%\n` +
       `(tap to close)`;
     el.classList.remove('hidden');
   }
@@ -225,7 +247,10 @@ export class Game {
     this.targeting.update(dt, this.flight.pos, this.flight.yaw, this.heli);
     this.campaign?.update(dt, this.flight.pos);
     this.enemyAI.update(dt, this.flight.pos, this.flight.yaw);
+    const beforeShots = this.weapons.projectiles.length;
     this.weapons.update(dt, input, this.heli, this.heightAt);
+    if (this.weapons.projectiles.length > beforeShots) this.audio.shot(this.weapons.currentId?.includes('missile') ? 'missile' : this.weapons.currentId?.includes('rocket') ? 'rocket' : 'gun');
+    this.audio.engine(this.flight.speedNorm);
   }
 
   // ---------- main loop ----------
@@ -236,8 +261,11 @@ export class Game {
     this.fps.push(dt);
 
     this.accum += dt;
-    while (this.accum >= FIXED_DT) { this.step(FIXED_DT); this.accum -= FIXED_DT; }
+    let steps = 0;
+    while (this.accum >= FIXED_DT && steps < 3) { this.step(FIXED_DT); this.accum -= FIXED_DT; steps++; }
+    if (steps === 3 && this.accum >= FIXED_DT) this.accum = 0; // prevent a low-end device spiral of death
     this.chase.update(dt, this.flight.pos, this.flight.yaw, this.flight.speedNorm, this.heightAt, this.flight);
+    if (this.worldUpdate) this.worldUpdate(now / 1000);
     this.renderer.render(this.scene, this.camera);
 
     if (this.bench.active) {
@@ -259,10 +287,19 @@ export class Game {
     const bench = this.bench.active ? ` | BENCH ${Math.max(0, Math.ceil(BENCH_TOTAL - this.bench.t))}s` : '';
     $('statsSub').textContent =
       `min ${this.fps.min.toFixed(0)} | ${this.quality.name} x${this.quality.scale.toFixed(2)} | ` +
-      `DRW ${info.calls} | TRI ${(info.triangles / 1000).toFixed(1)}K${bench}`;
+      `DRW ${info.calls} | TRI ${(info.triangles / 1000).toFixed(1)}K | AI ${this.enemyAI?.activeEnemies ?? 0}${bench}`;
     const f = this.flight;
-    $('flightInfo').innerHTML =
-      `ALT ${Math.round(f.pos.y)} m &nbsp; SPD ${Math.round(Math.abs(f.fwdSpeed) * 3.6)} km/h`;
+    const speedKmh = Math.round(Math.abs(f.fwdSpeed) * 3.6);
+    $('flightInfo').textContent = `ALT ${Math.round(f.pos.y)} m  |  SPD ${speedKmh} km/h`;
+    const terrainClearance = f.pos.y - this.heightAt(f.pos.x, f.pos.z);
+    const status = $('flightStatus');
+    if (status) {
+      const low = terrainClearance < 18;
+      const fast = speedKmh > 245;
+      status.classList.toggle('warning', low || fast);
+      status.classList.toggle('stable', !(low || fast));
+      status.textContent = low ? 'WARNING: TERRAIN' : (fast ? 'CAUTION: HIGH SPEED' : 'FLIGHT STATUS: STABLE');
+    }
     const target = this.targeting?.selected;
     const weaponCount = $('weaponCount');
     if (weaponCount) weaponCount.textContent = `PROJECTILES ${this.weapons.projectiles.length}`;

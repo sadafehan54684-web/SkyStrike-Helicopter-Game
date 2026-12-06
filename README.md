@@ -44,3 +44,6 @@ Combat polish adds animated muzzle flash, layered blast core/shell/ring, lightwe
 
 ## Phase 10
 See [PHASE-10.md](./PHASE-10.md) for the procedural island terrain, ocean, airbase, runway, radar landmark and environment limitations.
+
+## Phase 19 — Final Android build
+The GitHub Actions workflow runs `npm test`, builds the Vite app, creates the Capacitor Android project, and assembles a debug APK. Download `skystrike-debug-apk` from a successful Actions run. This is a debug APK; physical-device verification is still required. See [PHASE-19.md](./PHASE-19.md).

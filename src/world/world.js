@@ -8,7 +8,8 @@ const smooth = (a, b, x) => { const t = clamp((x-a)/(b-a), 0, 1); return t*t*(3-
 export function buildWorld(scene, env) {
   const sky = new THREE.Color(env.sky);
   scene.background = sky;
-  scene.fog = new THREE.Fog(sky, 230, 1050);
+  scene.fog = new THREE.Fog(new THREE.Color(env.fog || env.sky), 230, 1050);
+  scene.background = sky;
 
   const hemi = new THREE.HemisphereLight(env.hemiSky, env.hemiGround, 0.92);
   scene.add(hemi);
@@ -16,15 +17,23 @@ export function buildWorld(scene, env) {
   sun.position.set(120, 180, -80);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -210; sun.shadow.camera.right = 210;
+  sun.shadow.camera.top = 210; sun.shadow.camera.bottom = -210;
+  sun.shadow.normalBias = 0.035;
   const sc = sun.shadow.camera;
   sc.left = -190; sc.right = 190; sc.top = 190; sc.bottom = -190; sc.near = 10; sc.far = 650;
   sun.shadow.bias = -0.0008;
   scene.add(sun, sun.target);
 
   // Ocean: large single plane with subtle specular response.
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), new THREE.MeshStandardMaterial({
-    color: env.sea, roughness: 0.38, metalness: 0.18
-  }));
+  const seaMaterial = new THREE.MeshStandardMaterial({ color: env.sea, roughness: 0.28, metalness: 0.12, envMapIntensity: 0.35 });
+  seaMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.uSkyStrikeTime = { value: 0 };
+    shader.vertexShader = 'uniform float uSkyStrikeTime;\n' + shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.y += sin(position.x * 0.018 + uSkyStrikeTime * 0.65) * 0.20 + cos(position.y * 0.022 + uSkyStrikeTime * 0.48) * 0.13;`);
+    seaMaterial.userData.shader = shader;
+  };
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), seaMaterial);
   sea.rotation.x = -Math.PI / 2; sea.position.y = -1.2; sea.receiveShadow = true; scene.add(sea);
 
   // Island terrain height is shared by rendered mesh and flight collision query.
@@ -54,7 +63,28 @@ export function buildWorld(scene, env) {
   }
   terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
   terrainGeo.computeVertexNormals();
-  const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:1, flatShading:false }));
+  // Tiny deterministic albedo texture adds soil/grass breakup without external assets.
+  const texSize = 128, texData = new Uint8Array(texSize * texSize * 4);
+  let texSeed = 91371;
+  const texRand = () => { texSeed = (texSeed * 1664525 + 1013904223) >>> 0; return texSeed / 4294967296; };
+  for (let i = 0; i < texSize * texSize; i++) {
+    const n = 0.78 + texRand() * 0.38;
+    const patch = texRand() > 0.91 ? 1.18 : 1;
+    texData[i * 4] = Math.min(255, 190 * n * patch);
+    texData[i * 4 + 1] = Math.min(255, 190 * n * patch);
+    texData[i * 4 + 2] = Math.min(255, 190 * n * patch);
+    texData[i * 4 + 3] = 255;
+  }
+  const terrainTexture = new THREE.DataTexture(texData, texSize, texSize, THREE.RGBAFormat);
+  terrainTexture.wrapS = terrainTexture.wrapT = THREE.RepeatWrapping;
+  terrainTexture.repeat.set(9, 9);
+  terrainTexture.magFilter = THREE.LinearFilter;
+  terrainTexture.minFilter = THREE.LinearMipmapLinearFilter;
+  terrainTexture.generateMipmaps = true;
+  terrainTexture.colorSpace = THREE.SRGBColorSpace;
+  terrainTexture.needsUpdate = true;
+  const terrainMaterial = new THREE.MeshStandardMaterial({ map: terrainTexture, vertexColors:true, roughness:1, metalness:0, flatShading:false });
+  const terrain = new THREE.Mesh(terrainGeo, terrainMaterial);
   terrain.receiveShadow=true; terrain.castShadow=true; scene.add(terrain);
 
   const mat = (color, roughness=0.9, metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
@@ -114,6 +144,22 @@ export function buildWorld(scene, env) {
     dummy.position.set(x,terrainHeight(x,z),z); const s=0.75+rand()*0.8; dummy.scale.set(s,s,s); dummy.rotation.y=rand()*Math.PI*2; dummy.updateMatrix(); trees.setMatrixAt(count++,dummy.matrix);
   }
   trees.count=count; trees.castShadow=false; trees.receiveShadow=true; scene.add(trees);
+  // Low-poly ground shrubs, batched into one draw call for mobile efficiency.
+  const shrubGeo = new THREE.IcosahedronGeometry(1.25, 0);
+  const shrubMat = mat(0x405438, 1);
+  const shrubs = new THREE.InstancedMesh(shrubGeo, shrubMat, 260);
+  let shrubCount = 0;
+  for (let i = 0; i < 260; i++) {
+    const a = rand() * Math.PI * 2, r = 92 + rand() * 50;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if ((x > -115 && x < 72 && z > -90 && z < 92) || Math.hypot(x, z) > 146) continue;
+    const scale = 0.45 + rand() * 0.55;
+    dummy.position.set(x, terrainHeight(x, z) + 0.45, z);
+    dummy.scale.set(scale * 1.2, scale * 0.65, scale);
+    dummy.rotation.set(0, rand() * Math.PI, 0);
+    dummy.updateMatrix(); shrubs.setMatrixAt(shrubCount++, dummy.matrix);
+  }
+  shrubs.count = shrubCount; shrubs.castShadow = false; shrubs.receiveShadow = true; scene.add(shrubs);
 
   // Rocky hill outcrops on the island rim; low polygon count and static meshes.
   const rockMat=mat(0x555747,1);
@@ -127,5 +173,9 @@ export function buildWorld(scene, env) {
     for(const b of boxes) if(Math.abs(x-b.x)<b.hw && Math.abs(z-b.z)<b.hd && b.top>h) h=b.top;
     return h;
   };
-  return {sun,heightAt};
+  const update = (time) => {
+    const shader = seaMaterial.userData.shader;
+    if (shader) shader.uniforms.uSkyStrikeTime.value = time;
+  };
+  return { sun, heightAt, update, sea, terrain, trees, shrubs };
 }

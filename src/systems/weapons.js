@@ -4,12 +4,13 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Lightweight pooled-style projectile/effect manager. No external assets required.
 export class WeaponSystem {
-  constructor(scene, definitions, onShake = null, targeting = null) {
+  constructor(scene, definitions, onShake = null, targeting = null, quality = null) {
     this.scene = scene;
     this.onShake = onShake;
     this.targeting = targeting;
-    this.maxProjectiles = 36;
-    this.maxEffects = 90;
+    this.maxProjectiles = quality?.maxProjectiles ?? 36;
+    this.maxEffects = quality?.maxEffects ?? 90;
+    this.maxTrailEffects = quality?.particles ?? 130;
     this.defs = definitions;
     this.order = ['gun_20mm', 'rocket_70', 'missile_guided'];
     this.index = 0;
@@ -23,6 +24,18 @@ export class WeaponSystem {
     this.colors = { gun_20mm: 0xffd58a, rocket_70: 0xff8a32, missile_guided: 0xffb04a };
     this.recoil = 0;
     this.updateHud();
+  }
+  setQuality(preset) {
+    if (!preset) return;
+    this.maxProjectiles = preset.maxProjectiles;
+    this.maxEffects = preset.maxEffects;
+    this.maxTrailEffects = preset.particles;
+    while (this.projectiles.length > this.maxProjectiles) {
+      const p = this.projectiles.pop(); this.scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose();
+    }
+    while (this.impacts.length > this.maxEffects) {
+      const e = this.impacts.shift(); this.scene.remove(e.mesh); e.mesh.geometry.dispose(); e.mesh.material.dispose();
+    }
   }
   get currentId() { return this.order[this.index]; }
   get current() { return this.defs[this.currentId]; }
@@ -116,7 +129,7 @@ export class WeaponSystem {
       }
       p.life -= dt;
       // Small, inexpensive warm trail puffs for rockets and missiles.
-      if (p.type !== 'gun') {
+      if (p.type !== 'gun' && this.impacts.length < Math.min(this.maxEffects, this.maxTrailEffects)) {
         p.trail -= dt;
         if (p.trail <= 0) {
           p.trail = 0.075;

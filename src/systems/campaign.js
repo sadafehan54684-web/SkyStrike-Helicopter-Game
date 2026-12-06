@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 
 const STORAGE_KEY = 'skystrike_campaign_v1';
+const RANKS = [
+  { name: 'CADET', xp: 0 },
+  { name: 'PILOT', xp: 500 },
+  { name: 'FLIGHT OFFICER', xp: 1200 },
+  { name: 'CAPTAIN', xp: 2500 },
+  { name: 'MAJOR', xp: 5000 },
+  { name: 'COLONEL', xp: 9000 },
+  { name: 'ACE COMMANDER', xp: 15000 },
+];
 
 export class CampaignSystem {
   constructor(scene, mission, targeting, onComplete) {
@@ -14,16 +23,31 @@ export class CampaignSystem {
     this.pickup = null;
     this.pickupLight = null;
     this.progress = this.readProgress();
+    this.progress.totalSorties += 1;
+    this.killsSeen = new Set();
+    this.saveTimer = 0;
     this.createUI();
     this.createPickup();
     this.render();
+    this.renderProfile();
+    this.saveProgress();
   }
 
   readProgress() {
     try {
       const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-      return { completed: Array.isArray(value.completed) ? value.completed : [], xp: Number(value.xp) || 0, bestTime: value.bestTime || {} };
-    } catch { return { completed: [], xp: 0, bestTime: {} }; }
+      return {
+        completed: Array.isArray(value.completed) ? value.completed : [],
+        xp: Number(value.xp) || 0,
+        bestTime: value.bestTime || {},
+        totalSorties: Number(value.totalSorties) || 0,
+        totalKills: Number(value.totalKills) || 0,
+        totalFlightSeconds: Number(value.totalFlightSeconds) || 0,
+        medals: Array.isArray(value.medals) ? value.medals : [],
+      };
+    } catch {
+      return { completed: [], xp: 0, bestTime: {}, totalSorties: 0, totalKills: 0, totalFlightSeconds: 0, medals: [] };
+    }
   }
 
   saveProgress() {
@@ -47,6 +71,13 @@ export class CampaignSystem {
     this.result.innerHTML = '<div class="resultKicker">OPERATION REPORT</div><div class="resultTitle">MISSION COMPLETE</div><div id="resultDetails"></div><button id="missionContinue">RETURN TO FLIGHT</button>';
     document.body.appendChild(this.result);
     this.result.querySelector('#missionContinue').addEventListener('click', () => this.result.classList.add('hidden'));
+
+    this.profile = document.createElement('section');
+    this.profile.id = 'pilotProfile';
+    this.profile.className = 'hidden';
+    this.profile.innerHTML = '<div class="profileHead"><span>PILOT RECORD</span><button id="profileClose" aria-label="Close profile">CLOSE</button></div><div id="profileRank"></div><div class="profileXpTrack"><i id="profileXpFill"></i></div><div id="profileXpText"></div><div class="profileStats"><div><b id="profileMissions">0</b><span>MISSIONS</span></div><div><b id="profileKills">0</b><span>TARGETS</span></div><div><b id="profileTime">0m</b><span>FLIGHT TIME</span></div></div><div class="profileMedalTitle">MEDALS EARNED</div><div id="profileMedals"></div>';
+    document.body.appendChild(this.profile);
+    this.profile.querySelector('#profileClose').addEventListener('click', () => this.profile.classList.add('hidden'));
   }
 
   createPickup() {
@@ -74,6 +105,20 @@ export class CampaignSystem {
   update(dt, position) {
     if (this.finished) return;
     this.elapsed += dt;
+    this.progress.totalFlightSeconds += dt;
+    this.saveTimer += dt;
+    for (const target of this.targeting.targets) {
+      if (target.destroyed && !this.killsSeen.has(target.id)) {
+        this.killsSeen.add(target.id);
+        this.progress.totalKills += 1;
+      }
+    }
+    if (this.saveTimer >= 5) {
+      this.saveTimer = 0;
+      this.saveProgress();
+      this.renderProfile();
+    }
+
     const objective = this.current();
     if (!objective) return;
     if (this.pickup?.visible) this.pickupCore.rotation.y += dt * 1.5;
@@ -108,6 +153,42 @@ export class CampaignSystem {
     this.stateEl.textContent = objective.type === 'reach' ? 'NAVIGATE' : objective.type === 'destroy' ? 'ENGAGE' : 'RECOVER';
   }
 
+  getRank() {
+    let rank = RANKS[0];
+    for (const item of RANKS) if (this.progress.xp >= item.xp) rank = item;
+    return rank;
+  }
+
+  renderProfile() {
+    if (!this.profile) return;
+    const rank = this.getRank();
+    const next = RANKS.find(item => item.xp > this.progress.xp);
+    const progress = next ? Math.max(0, Math.min(100, ((this.progress.xp - rank.xp) / (next.xp - rank.xp)) * 100)) : 100;
+    this.profile.querySelector('#profileRank').textContent = rank.name;
+    this.profile.querySelector('#profileXpFill').style.width = `${progress}%`;
+    this.profile.querySelector('#profileXpText').textContent = next ? `${this.progress.xp} XP  •  ${next.xp - this.progress.xp} XP TO ${next.name}` : `${this.progress.xp} XP  •  MAX RANK`;
+    this.profile.querySelector('#profileMissions').textContent = this.progress.completed.length;
+    this.profile.querySelector('#profileKills').textContent = this.progress.totalKills;
+    const minutes = Math.floor(this.progress.totalFlightSeconds / 60);
+    this.profile.querySelector('#profileTime').textContent = minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+    const medals = this.profile.querySelector('#profileMedals');
+    medals.replaceChildren();
+    if (!this.progress.medals.length) { medals.textContent = 'NO MEDALS YET'; return; }
+    for (const medal of this.progress.medals) {
+      const item = document.createElement('div');
+      item.className = 'profileMedal';
+      const title = document.createElement('b'); title.textContent = medal.title;
+      const desc = document.createElement('span'); desc.textContent = medal.description;
+      item.append(title, desc);
+      medals.appendChild(item);
+    }
+  }
+
+  toggleProfile() {
+    this.profile?.classList.toggle('hidden');
+    this.renderProfile();
+  }
+
   complete() {
     if (this.finished) return;
     this.finished = true;
@@ -115,12 +196,25 @@ export class CampaignSystem {
     const firstClear = !this.progress.completed.includes(id);
     if (firstClear) this.progress.completed.push(id);
     const reward = firstClear ? (this.mission.rewardXP || 500) : 100;
+    const earned = [];
+    const award = (medalId, title, description) => {
+      if (!this.progress.medals.some(m => m.id === medalId)) {
+        this.progress.medals.push({ id: medalId, title, description });
+        earned.push(title);
+      }
+    };
+    if (firstClear) award('first_clear', 'FIRST CLEAR', 'Completed your first operation');
+    if (this.killsSeen.size > 0) award('combat_wings', 'COMBAT WINGS', 'Destroyed at least one hostile target');
+    if (this.elapsed <= 180) award('swift_wing', 'SWIFT WING', 'Completed an operation in three minutes or less');
+    if (!firstClear) award('veteran', 'VETERAN', 'Completed an operation again');
     this.progress.xp += reward;
     this.progress.bestTime[id] = this.progress.bestTime[id] ? Math.min(this.progress.bestTime[id], Math.round(this.elapsed)) : Math.round(this.elapsed);
     this.saveProgress();
     this.progressEl.style.width = '100%';
     this.stateEl.textContent = 'COMPLETE';
-    this.result.querySelector('#resultDetails').textContent = `${this.mission.title}\nTIME  ${Math.floor(this.elapsed / 60)}:${String(Math.floor(this.elapsed % 60)).padStart(2, '0')}\nREWARD  +${reward} XP\nCAMPAIGN XP  ${this.progress.xp}`;
+    const rank = this.getRank();
+    this.result.querySelector('#resultDetails').textContent = `${this.mission.title}\nTIME  ${Math.floor(this.elapsed / 60)}:${String(Math.floor(this.elapsed % 60)).padStart(2, '0')}\nREWARD  +${reward} XP\nTOTAL XP  ${this.progress.xp}\nRANK  ${rank.name}${earned.length ? `\nMEDALS  ${earned.join(', ')}` : ''}`;
+    this.renderProfile();
     this.result.classList.remove('hidden');
     this.onComplete?.({ mission: id, reward, xp: this.progress.xp, firstClear });
   }
@@ -129,5 +223,6 @@ export class CampaignSystem {
     if (this.pickup) { this.scene.remove(this.pickup); this.pickup.traverse(o => { o.geometry?.dispose?.(); if (o.material) o.material.dispose?.(); }); }
     this.panel?.remove();
     this.result?.remove();
+    this.profile?.remove();
   }
 }

@@ -20,9 +20,14 @@
     <button id="cameraBtn">CAM: FAR</button>
     <button id="resetCamBtn" aria-label="Reset camera">CAM RESET</button>
     <button id="benchBtn">BENCH 60s</button>
+    <button id="soundBtn" aria-label="Toggle sound">SFX ON</button>
+    <button id="profileBtn" aria-label="Pilot profile">PILOT</button>
   </div>
 
   <div id="flightInfo">ALT 0 m &nbsp; SPD 0 km/h</div>
+  <div id="flightStatus" class="flightStatus stable" aria-live="polite">FLIGHT STATUS: STABLE</div>
+  <div id="aimReticle" aria-hidden="true"><i class="reticleTop"></i><i class="reticleRight"></i><i class="reticleBottom"></i><i class="reticleLeft"></i><b></b></div>
+  <div id="soundPanel" class="hidden"><label for="soundVolume">SOUND VOLUME</label><input id="soundVolume" type="range" min="0" max="1" step="0.05" value="0.42"></div>
   <div id="weaponHud">
     <div class="weaponHead"><span id="weaponName">MACHINE GUN</span><span id="weaponAmmo">AMMO: ∞</span></div>
     <div class="weaponSelect">
