@@ -1,0 +1,5 @@
+[
+  { "id": "gun_20mm", "type": "gun", "name": "Machine Gun", "damage": 6, "fireRate": 14, "speed": 260, "range": 420, "ammo": -1, "effect": "muzzle_small" },
+  { "id": "rocket_70", "type": "rocket", "name": "Rocket", "damage": 45, "fireRate": 2.5, "speed": 150, "range": 600, "ammo": 12, "effect": "rocket_trail" },
+  { "id": "missile_guided", "type": "missile", "name": "Missile", "damage": 120, "fireRate": 0.8, "speed": 120, "range": 900, "ammo": 6, "turnRate": 2.2, "lockTime": 1.0, "effect": "missile_trail" }
+]

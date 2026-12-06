@@ -1,0 +1,6 @@
+[
+  { "id": "muzzle_small", "kind": "flash", "life": 0.06, "size": 1.2, "color": "#ffd070" },
+  { "id": "explosion_medium", "kind": "explosion", "life": 1.1, "size": 14, "color": "#ff8a30", "shake": 0.35 },
+  { "id": "rocket_trail", "kind": "trail", "life": 0.8, "size": 1.0, "color": "#d8d8d0" },
+  { "id": "missile_trail", "kind": "trail", "life": 1.2, "size": 1.4, "color": "#e8e8e0" }
+]

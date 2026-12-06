@@ -1,0 +1,6 @@
+{
+  "appId": "com.skystrike.game",
+  "appName": "Sky Strike",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false }
+}

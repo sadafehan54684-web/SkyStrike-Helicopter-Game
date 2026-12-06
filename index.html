@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Sky Strike</title>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="stats">
+    <div id="statsMain">-- FPS</div>
+    <div id="statsSub"></div>
+  </div>
+
+  <div id="topbar">
+    <button data-q="LOW">LOW</button>
+    <button data-q="MEDIUM">MED</button>
+    <button data-q="HIGH">HIGH</button>
+    <button id="cameraBtn">CAM: FAR</button>
+    <button id="resetCamBtn" aria-label="Reset camera">CAM RESET</button>
+    <button id="benchBtn">BENCH 60s</button>
+  </div>
+
+  <div id="flightInfo">ALT 0 m &nbsp; SPD 0 km/h</div>
+  <div id="weaponHud">
+    <div class="weaponHead"><span id="weaponName">MACHINE GUN</span><span id="weaponAmmo">AMMO: ∞</span></div>
+    <div class="weaponSelect">
+      <button data-weapon="gun_20mm" class="active">GUN</button>
+      <button data-weapon="rocket_70">ROCKET</button>
+      <button data-weapon="missile_guided">MISSILE</button>
+    </div>
+    <div id="weaponCount">PROJECTILES 0</div>
+  </div>
+
+  <div id="controls">
+    <div id="stickZone"><div id="stickKnob"></div></div>
+    <button id="altUp" class="cbtn alt">ALT +</button>
+    <button id="altDown" class="cbtn alt">ALT &minus;</button>
+    <button id="fireBtn" class="cbtn fire">FIRE</button>
+    <button id="nextWeaponBtn" class="cbtn nextWeapon">NEXT<br>WEAPON</button>
+  </div>
+
+  <div id="benchResult" class="hidden"></div>
+
+  <div id="loading">
+    <div class="loadTitle">SKY STRIKE</div>
+    <div id="loadText">Preparing graphics...</div>
+    <div class="bar"><div id="loadFill"></div></div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

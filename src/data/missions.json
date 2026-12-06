@@ -1,0 +1,79 @@
+[
+  {
+    "id": "m1_1",
+    "title": "Secure the Plan",
+    "environment": "island_dusk",
+    "start": {
+      "x": 0,
+      "y": 40,
+      "z": -300,
+      "yaw": 0
+    },
+    "objectives": [
+      {
+        "id": "find_radar",
+        "type": "reach",
+        "text": "Reach the enemy radar installation",
+        "target": "radar_dish_1",
+        "radius": 95
+      },
+      {
+        "id": "destroy_radar",
+        "type": "destroy",
+        "text": "Destroy the enemy radar dish",
+        "target": "radar_dish_1"
+      },
+      {
+        "id": "pickup_file",
+        "type": "pickup",
+        "text": "Recover the operation file",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 40
+        },
+        "radius": 14,
+        "maxAltitude": 45
+      }
+    ],
+    "units": [
+      {
+        "unit": "radar_dish",
+        "x": 0,
+        "z": 40
+      },
+      {
+        "unit": "tank_basic",
+        "x": -30,
+        "z": 20
+      },
+      {
+        "unit": "tank_basic",
+        "x": 35,
+        "z": 10
+      },
+      {
+        "unit": "heli_enemy",
+        "x": 72,
+        "z": -65
+      },
+      {
+        "unit": "truck_transport",
+        "x": -78,
+        "z": -48
+      },
+      {
+        "unit": "truck_transport",
+        "x": -92,
+        "z": -38
+      },
+      {
+        "unit": "patrol_ship",
+        "x": 265,
+        "y": 0.4,
+        "z": 95
+      }
+    ],
+    "rewardXP": 500
+  }
+]

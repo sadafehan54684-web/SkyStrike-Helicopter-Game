@@ -1,0 +1,6 @@
+{
+  "note": "Later phases map asset IDs to real files (glTF models, KTX2 textures, audio).",
+  "models": {},
+  "textures": {},
+  "audio": {}
+}

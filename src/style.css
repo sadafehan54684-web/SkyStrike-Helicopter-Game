@@ -1,0 +1,81 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,Arial,sans-serif;color:#e8e6d8;touch-action:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+#stats{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));
+  background:rgba(10,14,12,.6);border:1px solid rgba(180,190,150,.35);border-radius:8px;padding:6px 10px;font:600 13px/1.35 monospace}
+#statsSub{opacity:.75;font-weight:400;font-size:11px}
+#topbar{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));display:flex;gap:6px}
+#topbar button{background:rgba(10,14,12,.65);color:#e8e6d8;border:1px solid rgba(180,190,150,.4);border-radius:8px;padding:8px 12px;font:600 12px monospace}
+#topbar button.active{background:rgba(190,170,70,.35);border-color:#d8c660}
+#benchResult{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(10,14,12,.9);
+  border:1px solid #d8c660;border-radius:12px;padding:16px 22px;font:600 14px/1.6 monospace;text-align:center;white-space:pre-line}
+.hidden{display:none!important}
+#loading{position:fixed;inset:0;background:#10130f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:10}
+.loadTitle{font:800 28px system-ui;letter-spacing:6px;color:#d8c660}
+#loadText{font-size:13px;opacity:.8}
+.bar{width:55%;max-width:360px;height:6px;background:#2a2f26;border-radius:4px;overflow:hidden}
+#loadFill{height:100%;width:0;background:#d8c660;transition:width .15s}
+
+#flightInfo{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
+  background:rgba(10,14,12,.6);border:1px solid rgba(180,190,150,.35);border-radius:8px;padding:6px 12px;font:600 13px monospace;white-space:nowrap}
+#controls{position:fixed;inset:0;pointer-events:none;z-index:5}
+#stickZone{position:absolute;left:calc(28px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));
+  width:150px;height:150px;border-radius:50%;background:rgba(20,26,20,.35);border:2px solid rgba(220,225,190,.45);pointer-events:auto;touch-action:none}
+#stickKnob{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;
+  background:rgba(220,225,190,.55);border:2px solid rgba(255,255,255,.6);pointer-events:none}
+.cbtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;color:#f2f0e0;font:700 13px monospace;
+  background:rgba(20,26,20,.45);border:2px solid rgba(220,225,190,.5);display:flex;align-items:center;justify-content:center;padding:0}
+.cbtn.down{background:rgba(216,198,96,.45);border-color:#f0dd7a}
+.cbtn.alt{width:66px;height:66px;right:calc(150px + env(safe-area-inset-right,0px))}
+#altUp{bottom:calc(98px + env(safe-area-inset-bottom,0px))}
+#altDown{bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+.cbtn.fire{width:104px;height:104px;right:calc(30px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));
+  border-color:rgba(235,110,90,.8);background:rgba(120,30,25,.4);font-size:16px}
+
+/* Phase 5: responsive mobile flight HUD and camera controls */
+#topbar{gap:5px;max-width:calc(100vw - 16px);}
+#topbar button{min-height:36px;padding:7px 9px;font-size:11px;white-space:nowrap;}
+#stickZone{width:clamp(112px,18vw,150px);height:clamp(112px,18vw,150px);}
+#stickKnob{width:58px;height:58px;margin:-29px 0 0 -29px;}
+.cbtn.alt{width:clamp(54px,8vw,66px);height:clamp(54px,8vw,66px);}
+.cbtn.fire{width:clamp(82px,13vw,104px);height:clamp(82px,13vw,104px);}
+button{touch-action:none;outline:none;}
+button:focus-visible{outline:2px solid #f0dd7a;outline-offset:2px;}
+@media (max-height:420px){
+  #stickZone{width:112px;height:112px;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));}
+  #stickKnob{width:50px;height:50px;margin:-25px 0 0 -25px;}
+  #altUp{bottom:calc(76px + env(safe-area-inset-bottom,0px));}
+  #altDown{bottom:calc(12px + env(safe-area-inset-bottom,0px));}
+  .cbtn.alt{right:calc(118px + env(safe-area-inset-right,0px));}
+  .cbtn.fire{right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));}
+  #flightInfo{font-size:11px;padding:5px 8px;}
+  #topbar button{min-height:32px;padding:5px 7px;font-size:10px;}
+}
+
+/* Phase 6: compact weapon selection HUD */
+#weaponHud{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);min-width:210px;padding:7px 9px;background:rgba(8,13,12,.72);border:1px solid rgba(200,190,130,.4);border-radius:8px;text-align:center;font:600 10px monospace;pointer-events:auto}
+.weaponHead{display:flex;justify-content:space-between;gap:14px;color:#eee6c4;margin-bottom:5px}
+#weaponAmmo{color:#d8c660}.weaponSelect{display:flex;gap:4px;justify-content:center}
+.weaponSelect button{background:rgba(35,43,35,.9);border:1px solid rgba(210,210,180,.35);border-radius:5px;color:#eee;padding:5px 7px;font:700 9px monospace}
+.weaponSelect button.active{background:rgba(190,150,55,.42);border-color:#e0c76a;color:#fff2b0}
+#weaponCount{opacity:.65;margin-top:4px;font-size:9px}
+.cbtn.nextWeapon{width:64px;height:48px;right:calc(142px + env(safe-area-inset-right,0px));bottom:calc(38px + env(safe-area-inset-bottom,0px));border-radius:9px;font-size:9px}
+@media(max-height:420px){#weaponHud{bottom:calc(5px + env(safe-area-inset-bottom,0px));padding:4px 6px;min-width:190px}.weaponSelect button{padding:4px 5px}.cbtn.nextWeapon{right:calc(118px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:54px;height:42px}}
+
+/* Phase 8: compact tactical radar and target acquisition panel */
+#radarPanel{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));top:calc(76px + env(safe-area-inset-top,0px));width:174px;padding:7px;background:rgba(5,13,12,.76);border:1px solid rgba(113,190,145,.48);border-radius:9px;z-index:4;font:600 9px monospace;color:#c9e5d0;pointer-events:none}
+.radarTitle{display:flex;justify-content:space-between;margin:0 3px 4px;color:#b9d9c3}.radarTitle span{color:#80b994}#radarCanvas{display:block;width:160px;height:160px;max-width:100%;margin:auto}#radarLegend{text-align:center;font-size:8px;color:#78e0a0;margin-top:3px}#radarLegend b{color:#ff7467}
+#targetPanel{position:fixed;left:50%;top:calc(47px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(250px,34vw);min-width:190px;padding:7px 9px;background:rgba(5,12,11,.72);border:1px solid rgba(220,190,100,.48);border-radius:8px;z-index:4;font:600 9px monospace;color:#e9e5cc;pointer-events:auto}
+.targetTop{display:flex;justify-content:space-between;color:#b8c8b9;font-size:8px}#lockState{color:#e8bf65}#lockState.locked{color:#70ef9b}#targetName{font-size:12px;letter-spacing:1px;margin:4px 0}#targetDistance{margin-top:4px;color:#c5c5aa;text-align:right}.targetBar,#lockBar{height:4px;background:rgba(160,160,140,.2);border-radius:5px;overflow:hidden}.targetBar i{display:block;height:100%;width:100%;background:#d45f50}.targetActions{display:flex;gap:5px;margin-top:6px}.targetActions button{flex:1;background:rgba(42,53,43,.9);color:#e9e5cc;border:1px solid rgba(190,190,150,.4);border-radius:5px;padding:5px;font:700 8px monospace}.targetActions button:active{background:rgba(190,150,55,.5)}#lockBar{margin-top:5px;height:3px}#lockFill{display:block;width:0;height:100%;background:#e5c85d}
+@media(max-height:420px){#radarPanel{top:calc(48px + env(safe-area-inset-top,0px));width:130px;padding:4px}#radarCanvas{width:116px;height:116px}#targetPanel{top:calc(42px + env(safe-area-inset-top,0px));width:200px;padding:5px 7px}#targetName{font-size:10px}}
+
+/* Phase 9: player integrity and incoming hostile feedback */
+#playerHealthPanel{position:fixed;right:calc(10px + env(safe-area-inset-right,0px));top:calc(78px + env(safe-area-inset-top,0px));width:164px;padding:7px 9px;background:rgba(12,13,12,.76);border:1px solid rgba(210,120,90,.5);border-radius:8px;z-index:4;font:600 9px monospace;color:#e9e3d1;pointer-events:none}
+#playerHealthPanel>div:first-child{display:flex;justify-content:space-between;gap:5px}#playerHpText{color:#9ee0a6}.playerHpTrack{height:5px;background:rgba(180,180,160,.22);border-radius:5px;overflow:hidden;margin-top:6px}.playerHpTrack i{display:block;width:100%;height:100%;background:linear-gradient(90deg,#c94d3e,#e3bd58,#75c77d);transition:width .12s}#incomingAlert{margin-top:5px;text-align:center;color:#dcaa71;font-size:8px;letter-spacing:1px}#incomingAlert.hit{color:#ff5145;text-shadow:0 0 8px #ff392d}
+@media(max-height:420px){#playerHealthPanel{top:calc(48px + env(safe-area-inset-top,0px));width:142px;padding:5px 7px}}
+
+/* Phase 12: mission objective and campaign completion UI */
+#missionPanel{position:fixed;left:50%;top:calc(158px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(290px,38vw);min-width:205px;padding:8px 11px;background:rgba(7,14,12,.78);border:1px solid rgba(218,195,103,.5);border-radius:8px;z-index:4;pointer-events:none;font:600 10px monospace;color:#e9e5d0;box-shadow:0 5px 18px rgba(0,0,0,.2)}
+.missionEyebrow{display:flex;justify-content:space-between;color:#b8c7b7;font-size:8px;letter-spacing:1.2px}.missionEyebrow span{color:#e4c75d}.missionEyebrow+#missionTitle{font-size:12px;letter-spacing:1px;margin:4px 0 6px;color:#f0e8c7}#missionObjective{min-height:24px;line-height:1.4;color:#d7ddce}.missionProgress{height:4px;background:rgba(180,180,150,.2);border-radius:4px;overflow:hidden;margin-top:7px}.missionProgress i{display:block;height:100%;width:0;background:#d9bf58;transition:width .2s}.missionFooter{display:flex;justify-content:space-between;margin-top:5px;color:#aeb8a9;font-size:8px}.missionFooter span:last-child{color:#d8c15d}
+#missionResult{position:fixed;z-index:12;left:50%;top:50%;transform:translate(-50%,-50%);width:min(330px,84vw);padding:22px 20px;text-align:center;background:rgba(8,15,12,.96);border:1px solid rgba(222,196,94,.8);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.55);font-family:monospace;white-space:pre-line}#missionResult .resultKicker{font-size:9px;letter-spacing:2px;color:#aab8a9}#missionResult .resultTitle{font-size:20px;font-weight:900;letter-spacing:2px;color:#e6ce68;margin:8px 0 14px}#resultDetails{font-size:11px;line-height:1.9;color:#e2e3d5}#missionContinue{margin-top:17px;padding:10px 18px;background:#71612a;border:1px solid #e4cf72;border-radius:6px;color:#fff3c3;font:700 10px monospace}
+@media(max-height:420px){#missionPanel{top:calc(116px + env(safe-area-inset-top,0px));width:215px;padding:5px 8px}#missionObjective{min-height:18px;font-size:9px}.missionEyebrow+#missionTitle{margin:2px 0 3px;font-size:10px}#missionPanel .missionProgress{margin-top:4px}}

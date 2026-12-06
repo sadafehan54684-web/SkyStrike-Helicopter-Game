@@ -1,0 +1,51 @@
+[
+  {
+    "id": "tank_basic",
+    "category": "ground",
+    "name": "Tank",
+    "model": "tank_placeholder",
+    "hp": 120,
+    "weapon": "gun_20mm",
+    "ai": "turret",
+    "score": 100
+  },
+  {
+    "id": "radar_dish",
+    "category": "structure",
+    "name": "Radar Dish",
+    "model": "radar_placeholder",
+    "hp": 200,
+    "ai": "static",
+    "score": 300
+  },
+  {
+    "id": "heli_enemy",
+    "category": "air",
+    "name": "Hostile Heli",
+    "model": "heli_enemy_placeholder",
+    "hp": 140,
+    "weapon": "rocket_70",
+    "ai": "strafe",
+    "score": 250
+  },
+  {
+    "id": "truck_transport",
+    "category": "vehicle",
+    "name": "Military Truck",
+    "model": "truck_procedural",
+    "hp": 85,
+    "weapon": "gun_20mm",
+    "ai": "vehicle_guard",
+    "score": 75
+  },
+  {
+    "id": "patrol_ship",
+    "category": "ship",
+    "name": "Patrol Warship",
+    "model": "ship_procedural",
+    "hp": 260,
+    "weapon": "gun_20mm",
+    "ai": "ship_guard",
+    "score": 350
+  }
+]

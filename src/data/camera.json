@@ -1,0 +1,13 @@
+{
+  "height": 40,
+  "back": 24,
+  "speedPull": 8,
+  "followLerp": 4,
+  "yawLerp": 2.4,
+  "lookAhead": 14,
+  "fov": 55,
+  "fovKick": 6,
+  "closeBack": 15,
+  "closeHeight": 22,
+  "closeLookAhead": 10
+}
